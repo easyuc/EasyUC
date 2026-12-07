@@ -74,7 +74,6 @@ module (DDHOrAdv (Env : ENV, Adv : ADV) : DDH_OR_ADV) (Or : DDH_OR) = {
              Forwarding1.UC_FwAdv.fw_obs__u     = u|});
         st <- DDHFuncStateWaitAdv1 pt1 pt2;
       }
-      else { _r <- None; }
       return _r;
     }
 
@@ -258,7 +257,6 @@ local module RealSimp : FUNC = {
            Forwarding1.UC_FwAdv.fw_obs__u     = u|});
       st <- RealSimpStateWaitAdv1 pt1 pt2 q1;
     }
-    else { _r <- None; }
     return _r;
   }
 
@@ -583,7 +581,7 @@ rcondf{1} 1; first auto.
 auto; progress; smt(RealSimpInvar1).
 seq 4 0 :
   (grfip = (glob RFIP){1} /\ grs = (glob RealSimp){2} /\
-   r0{1} = None /\ ! not_done{1} /\ r{2} = None).
+   r0{1} = None /\ ! not_done{1} /\ _r{2} = None).
 call{1} (RFCore.MakeRF_after_core_error UC_KEReal); first auto.
 rcondf{1} 1; first auto.
 auto; smt(RealSimpInvar0).
@@ -1232,7 +1230,6 @@ local module Hybrid : FUNC = {
            Forwarding1.UC_FwAdv.fw_obs__u     = u|});
       st <- HybridStateWaitAdv1 pt1 pt2 q1;
     }
-    else { _r <- None; }
     return _r;
   }
 
@@ -2167,7 +2164,7 @@ auto.
 rcondf{2} 1; first auto;
 auto.
 auto; smt(HybridIdealSimInvar1).
-seq 4 4 :
+seq 3 4 :
   (={r0} /\ r0{1} = None /\ ! not_done{1} /\ ! not_done{2} /\
    ={MI.func, MI.in_guard} /\
    MI.func{1} = func' /\ MI.in_guard{1} = in_guard' /\
@@ -2381,7 +2378,7 @@ auto; smt().
 rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar1).
 (* adversary sequence *)
-(* start of m4 generated code from call at line 2454 of
+(* start of m4 generated code from call at line 2451 of
    file UC__KeyExchange.m4.eca *)
 inline{1} 1; inline{2} 1; sp 2 2.
 rcondf{2} 1; first auto; smt(@UCListPO).
@@ -2593,7 +2590,7 @@ auto; progress; smt().
 rcondf{1} 1; first auto. rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar2).
 (* end of difference *)
-(* start of m4 generated code from call at line 2544 of
+(* start of m4 generated code from call at line 2541 of
    file UC__KeyExchange.m4.eca *)
 if{1}.
 match None {1} 1; first auto; progress; smt().
@@ -2794,8 +2791,7 @@ call{2} (MakeInt.MI_after_adv_to_env IF SimDA r0').
 auto; progress; smt(@UCListPO).
 rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar3).
-sp 2 3.
-seq 1 1 :
+seq 3 4 :
   (! not_done{1} /\ ! not_done{2} /\
    ={r0} /\ r0{1} = None /\
    ={MI.func, MI.in_guard} /\
@@ -2840,7 +2836,7 @@ auto; progress; smt().
 rcondf{1} 1; first auto. rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar2).
 (* adversary sequence *)
-(* start of m4 generated code from call at line 2722 of
+(* start of m4 generated code from call at line 2718 of
    file UC__KeyExchange.m4.eca *)
 inline{1} 1; inline{2} 1; sp 2 2.
 rcondf{2} 1; first auto; smt(@UCListPO).
@@ -3106,7 +3102,7 @@ auto; smt().
 rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar3).
 (* adversary sequence *)
-(* start of m4 generated code from call at line 2866 of
+(* start of m4 generated code from call at line 2862 of
    file UC__KeyExchange.m4.eca *)
 inline{1} 1; inline{2} 1; sp 2 2.
 rcondf{2} 1; first auto; smt(@UCListPO).
@@ -3317,7 +3313,7 @@ auto; progress; smt().
 rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar4).
 (* end of difference *)
-(* start of m4 generated code from call at line 2955 of
+(* start of m4 generated code from call at line 2951 of
    file UC__KeyExchange.m4.eca *)
 if{1}.
 match None {1} 1; first auto; progress; smt().
@@ -3424,7 +3420,7 @@ auto; smt().
 rcondf{1} 1; first auto. rcondf{2} 1; first auto.
 auto; smt(HybridIdealSimInvar4).
 (* adversary sequence *)
-(* start of m4 generated code from call at line 2992 of
+(* start of m4 generated code from call at line 2988 of
    file UC__KeyExchange.m4.eca *)
 inline{1} 1; inline{2} 1; sp 2 2.
 rcondf{2} 1; first auto; smt(@UCListPO).
