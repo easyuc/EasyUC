@@ -1248,7 +1248,7 @@ hint rewrite epdp : valid_epdp_univ_option_univ.
 
 (* univ list encoding: *)
 
-op [opaque smt_opaque] enc_univ_list (us : univ list) : univ =
+op [smt_opaque] enc_univ_list (us : univ list) : univ =
   with us = []      => []
   with us = v :: vs => epdp_univ_pair_univ.`enc (v, enc_univ_list vs).
 
