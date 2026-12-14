@@ -49,10 +49,10 @@ let init () =
     (let include_dirs = List.rev (UcState.get_include_dirs()) in
      List.iter
      (fun x ->
-      EcCommands.addidir ~namespace:`System ~recursive:false x)
+      EcCommands.addidir ~recursive:false x)
      include_dirs);
     (* highest precedence *)
-    EcCommands.addidir ~namespace:`System ~recursive:false
+    EcCommands.addidir ~recursive:false
     UcConfig.uc_prelude_dir;
 
     UcStackedScopes.scopes_stack_init ();    

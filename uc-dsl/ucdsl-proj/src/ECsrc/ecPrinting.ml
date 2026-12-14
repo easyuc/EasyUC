@@ -424,6 +424,7 @@ let shorten_path
   let nm =
     match nm with
     | top :: nm when top = EcCoreLib.i_top -> nm
+    | top :: nm when top = EcCoreLib.i_sys -> nm
     | _ -> nm in
   let nm', x' = PPEnv.p_shorten ppe (cond p) (nm, x) in
   let plong, pshort = (nm, x), (nm', x') in
@@ -3997,8 +3998,9 @@ let rec pp_theory ppe (fmt : Format.formatter) (path, cth) =
       Format.fprintf fmt "%abind circuit %a \"%s\"."
         pp_locality lc (pp_opname ppe) cr.operator cr.name
   end
-  | EcTheory.Th_alias (name, target) ->
-      Format.fprintf fmt "theory %s = %a." name (pp_thname ~alias:false ppe) target
+  | EcTheory.Th_alias (name, targets) ->
+      Format.fprintf fmt "theory %s = %a." name
+        (pp_list " +@ " (pp_thname ~alias:false ppe)) targets
 
 (* -------------------------------------------------------------------- *)
 and pp_th_item ppe p fmt item =

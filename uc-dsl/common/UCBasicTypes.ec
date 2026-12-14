@@ -257,8 +257,12 @@ op adv_root_port : port = (adv, 0).
    the root port of the environment
 
    in UC DSL, envport is a keyword, and so cannot be used as an
-   ordinary identifier. in DSL specs, it has type port -> bool, but
-   during the interpretation process, or in the generated EasyCrypt
+   ordinary identifier. in DSL specs for functionalities it has type
+   port -> bool. (For simulators in the DSL, we give envport the type
+   unit to discourage its use; in the interpreter and translator we
+   give it the value ().)
+
+   During the interpretation process, or in the generated EasyCrypt
    code, the real envport is first supplied the address of the
    functionality in question *)
 

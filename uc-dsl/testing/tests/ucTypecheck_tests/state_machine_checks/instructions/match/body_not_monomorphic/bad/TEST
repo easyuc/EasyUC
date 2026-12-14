@@ -3,7 +3,7 @@ Test where match instruction body is not monomorphic.
 .
 args: bad.uc
 outcome: failure
-[error: bad.uc: from line 15 column 3 to line 18 column 6]
+[error: bad.uc: from line 15 column 17 to line 18 column 20]
 
 message match clause body has free type variables
 .

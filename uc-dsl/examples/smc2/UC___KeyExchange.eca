@@ -103,7 +103,7 @@ proof *.
 (* BEGIN USER FILL *)
 realize _adv_if_pi_gt0. smt(_adv_pi_begin_gt0). qed.
 (* END USER FILL *)
-  
+
 op _adv_pi_num : int = 3.
 
 abstract theory UC_KEDirPt1_abs.

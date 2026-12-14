@@ -1757,12 +1757,12 @@ type_exp :
 tyvar_byname1 :
   | x = tident; EQ; ty = loc(type_exp) { (x, ty) }
 
-tyvar_instan :
+tyvar_annot:
   | lt = plist1(loc(type_exp), COMMA) { TVIunamed lt }
   | lt = plist1(tyvar_byname1, COMMA) { TVInamed lt }
 
-%inline tvars_instan :
-  | LTCOLON k = loc(tyvar_instan) GT { k }
+%inline tvars_app:
+  | LTCOLON k = loc(tyvar_annot) GT { k }
 
 %inline sexpr : x = loc(sexpr_u) { x }
 %inline  expr : x = loc( expr_u) { x }
@@ -1772,7 +1772,7 @@ tyvar_instan :
 %inline idexpr : x = loc(idexpr_u) { x }
 
 idexpr_u :
-  | x = qoident; ti = tvars_instan?
+  | x = qoident; ti = tvars_app?
       { PFident (x, ti) }
 
 (* end UC DSL *)
@@ -1781,7 +1781,7 @@ sexpr_u :
   | e = sexpr; PCENT; p = uqident
       { PFscope (p, e) }
 
-  | e=sexpr p=loc(prefix(PCENT, _lident))
+  | e = sexpr p = loc(prefix(PCENT, _lident))
       { if unloc p = "top" then
           PFscope (pqsymb_of_symb p.pl_loc "<top>", e)
         else
@@ -1812,30 +1812,29 @@ sexpr_u :
 
 (* end UC DSL *)
 
-  | op = loc(numop); ti = tvars_instan?
+  | op = loc(numop); ti = tvars_app?
        { pfapp_symb op.pl_loc op.pl_desc ti [] }
 
-  | se = sexpr; DLBRACKET; ti = tvars_instan?; e = loc(plist1(expr, COMMA));
+  | se = sexpr; DLBRACKET; ti = tvars_app?; e = loc(plist1(expr, COMMA));
     RBRACKET
       { let e = List.reduce1 (fun _ -> lmap (fun x -> PFtuple x) e) (unloc e) in
         pfget (EcLocation.make $startpos $endpos) ti se e }
 
-  | se = sexpr; DLBRACKET; ti = tvars_instan?; e1=loc(plist1(expr, COMMA));
+  | se = sexpr; DLBRACKET; ti = tvars_app?; e1=loc(plist1(expr, COMMA));
     LARROW e2=expr RBRACKET
       { let e1 =
           List.reduce1 (fun _ -> lmap (fun x -> PFtuple x) e1) (unloc e1) in
         pfset (EcLocation.make $startpos $endpos) ti se e1 e2 }
 
-  | TICKPIPE; ti = tvars_instan?; e = expr; PIPE
+  | TICKPIPE; ti = tvars_app?; e = expr; PIPE
       { pfapp_symb e.pl_loc EcCoreLib.s_abs ti [e] }
 
-  | LBRACKET; ti = tvars_instan?; es = loc(plist0(expr, SEMICOLON)); RBRACKET
-      { unloc (pflist es.pl_loc ti es.pl_desc) }
+  | LBRACKET ti=tvars_app? es = loc(plist0(expr, SEMICOLON)) RBRACKET
+      { (pflist es.pl_loc ti es.pl_desc).pl_desc }
 
-  | LBRACKET; ti = tvars_instan?; e1 = expr; op = loc(DOTDOT); e2=expr; RBRACKET
-      { let id =
-          PFident (mk_loc op.pl_loc EcCoreLib.s_dinter, ti)
-        in PFapp(mk_loc op.pl_loc id, [e1; e2]) }
+  | LBRACKET ti=tvars_app? e1 = expr op=loc(DOTDOT) e2 = expr RBRACKET
+      { let id = PFident(mk_loc op.pl_loc EcCoreLib.s_dinter, ti) in
+        PFapp(mk_loc op.pl_loc id, [e1; e2]) }
 
   | LPAREN; es = plist0(expr, COMMA); RPAREN
       { PFtuple es }
@@ -1866,17 +1865,17 @@ expr_u :
   | e = sexpr; args = sexpr+
        { PFapp (e, args) }
 
-  | op = loc(uniop); ti = tvars_instan?; e = expr
+  | op = loc(uniop); ti = tvars_app?; e = expr
        { pfapp_symb op.pl_loc op.pl_desc ti [e] }
 
   | e = expr_chained_orderings %prec prec_below_order
        { fst e }
 
-  | e1 = expr; op = loc(NE); ti = tvars_instan?; e2=expr
+  | e1 = expr; op = loc(NE); ti = tvars_app?; e2=expr
        { pfapp_symb op.pl_loc "[!]" None
          [ mk_loc op.pl_loc (pfapp_symb op.pl_loc "=" ti [e1; e2])] }
 
-  | e1 = expr; op = loc(binop); ti = tvars_instan?; e2=expr
+  | e1 = expr; op = loc(binop); ti = tvars_app?; e2=expr
        { pfapp_symb op.pl_loc op.pl_desc ti [e1; e2] }
 
   | c = expr; QUESTION; e1 = expr; COLON; e2 = expr; %prec LOP2
@@ -1885,9 +1884,9 @@ expr_u :
   | IF; c = expr; THEN; e1 = expr; ELSE; e2 = expr
       { PFif (c, e1, e2) }
 
-  | MATCH; e = expr; WITH;
-    PIPE?; bs = plist0(p = mcptn(sbinop); IMPL; be = expr { (p, be) }, PIPE);
-    END
+  | MATCH e = expr WITH
+      PIPE? bs = match_body
+      END
       { PFmatch (e, bs) }
 
   | LET; p = lpattern; EQ; e1 = expr; IN; e2 = expr
@@ -1907,39 +1906,63 @@ expr_u :
   | FORALL; pd = pgtybindings; COMMA; e = expr { PFforall (pd, e) }
   | EXIST; pd = pgtybindings; COMMA; e = expr { PFexists (pd, e) }
 
-mcptn(BOP):
-  | c = qoident; tvi = tvars_instan?; ps = bdident*
-      { PPApp ((c, tvi), ps) }
+match_body :
+  | bs = plist0(p=mcptn(sbinop) IMPL be = expr { (p, be) }, PIPE)
+      { bs }
 
-  | LBRACKET; tvi = tvars_instan?; RBRACKET {
-      let loc = EcLocation.make $startpos $endpos in
-      PPApp ((pqsymb_of_symb loc EcCoreLib.s_nil, tvi), [])
-    }
+(* match patterns
 
-  | op = loc(uniop); tvi = tvars_instan?
-      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), []) }
+   unlike EasyCrypt, we're not going to allow nested patterns (which
+   EasyCrypt translates away at typechecking time), because the UC DSL
+   interpreter relies on showing the user code positions in source
+   files
 
-  | op = loc(uniop); tvi = tvars_instan? x = bdident
-      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x]) }
+   but we'll keep the multilevel grammar of EasyCrypt, just taking
+   out options and making restrictions *)
 
-  | x1 = bdident; op = loc(NE); tvi = tvars_instan?; x2 = bdident
-      { PPApp ((pqsymb_of_symb op.pl_loc "[!]", tvi), [x1; x2]) }
-
-  | x1 = bdident; op = loc(BOP); tvi = tvars_instan?; x2 = bdident
-      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x1; x2]) }
-
-  | x1 = bdident; op = loc(ordering_op); tvi = tvars_instan?; x2 = bdident
-      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x1; x2]) }
-
+sptn_r :
   | UNDERSCORE
       { PPAny }
+
+  | x = ident
+      { PPApp ((pqsymb_of_psymb x, None), []) }
+
+%inline sptn :
+  | p = loc(sptn_r) { p }
+
+mcptn_r(BOP) :
+  | UNDERSCORE
+      { PPAny }
+
+  | c = qoident tvi = tvars_app? ps = sptn*
+      { PPApp ((c, tvi), ps) }
+
+  | op = loc(uniop) tvi = tvars_app?
+      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), []) }
+
+  | op = loc(uniop) tvi = tvars_app? x = sptn
+      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x]) }
+
+  | x1 = sptn op = loc(BOP) tvi=tvars_app? x2 = sptn
+      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x1; x2]) }
+
+  | x1 = sptn op = loc(ordering_op) tvi = tvars_app? x2 = sptn
+      { PPApp ((pqsymb_of_symb op.pl_loc op.pl_desc, tvi), [x1; x2]) }
+
+  | LBRACKET tvi = tvars_app? RBRACKET
+      { let loc = EcLocation.make $startpos $endpos in
+        PPApp ((pqsymb_of_symb loc EcCoreLib.s_nil, tvi), [])
+      }
+
+mcptn(BOP) :
+  | p = loc(mcptn_r(BOP)) { p }
 
 expr_field :
   | x = qident; EQ; e = expr
       { { rf_name = x ; rf_tvi = None; rf_value = e; } }
 
 expr_ordering :
-  | e1 = expr; op = loc(ordering_op); ti = tvars_instan?; e2=expr
+  | e1 = expr; op = loc(ordering_op); ti = tvars_app?; e2=expr
       { (op, ti, e1, e2) }
 
 expr_chained_orderings :
@@ -1948,7 +1971,7 @@ expr_chained_orderings :
         (pfapp_symb op.pl_loc (unloc op) ti [e1; e2], e2) }
 
   | e1 = loc(expr_chained_orderings); op = loc(ordering_op);
-    ti = tvars_instan?; e2 = expr
+    ti = tvars_app?; e2 = expr
       { let (lce1, (e1, le)) = (e1.pl_loc, unloc e1) in
         let loc = EcLocation.make $startpos $endpos in
         (pfapp_symb loc "&&" None
@@ -1979,7 +2002,7 @@ ptybindings :
       { [x, ty] }
 
 pgtybinding1 :
-  | x=ptybinding1
+  | x = ptybinding1
       { List.map (fun (xs, ty) -> (xs, PGTY_Type ty)) x }
   (* EasyCrypt has more options *)
 

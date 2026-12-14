@@ -604,6 +604,10 @@ and process_th_require1 ld scope (nm, (sysname, thname), io) =
       if Loader.incontext filename ld then
         EcScope.hierror "circular requires involving `%s'" sysname;
 
+      (* A renamed system theory could take the path of another one. *)
+      if fnm = Some `System && thname <> sysname then
+        EcScope.hierror "cannot rename the system theory `%s'" sysname;
+
       let dirname = Filename.dirname filename in
       let subld   = Loader.dup ?namespace:fnm ld in
 
@@ -665,7 +669,7 @@ and process_th_clone (scope : EcScope.scope) thcl =
   EcScope.Cloning.clone scope (Pragma.get ()).pm_check thcl
 
 (* -------------------------------------------------------------------- *)
-and process_th_alias (scope : EcScope.scope) (thcl : psymbol * pqsymbol) =
+and process_th_alias (scope : EcScope.scope) (thcl : psymbol * pqsymbol list) =
   EcScope.check_state `InTop "theory alias" scope;
   EcScope.Theory.alias scope thcl
 
@@ -1089,7 +1093,8 @@ let process
 
 (* -------------------------------------------------------------------- *)
 let check_eco =
-  EcEco.check_eco (fun name -> Loader.locate name loader)
+  EcEco.check_eco
+    (fun nm name -> Loader.locate ~namespaces:[nm] name loader)
 
 (* -------------------------------------------------------------------- *)
 module S = EcScope

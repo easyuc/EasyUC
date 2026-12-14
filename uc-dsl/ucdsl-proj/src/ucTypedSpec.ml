@@ -199,8 +199,8 @@ let uc_qsym_prefix_basic_types = ["Top"; "UCBasicTypes"]
 let uc_qsym_prefix_list_po     = ["Top"; "UCListPO"]
 let uc_qsym_prefix_univ        = ["Top"; "UCUniv"]
 let uc_qsym_prefix_encoding    = ["Top"; "UCEncoding"]
-let ec_qsym_prefix_core_int    = ["Top"; "CoreInt"]
-let ec_qsym_prefix_list        = ["Top"; "List"]
+let ec_qsym_prefix_core_int    = ["System"; "CoreInt"]
+let ec_qsym_prefix_list        = ["System"; "List"]
 
 let port_ty : ty =
   tconstr (EcPath.fromqsymbol (uc_qsym_prefix_basic_types, "port")) []

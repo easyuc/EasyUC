@@ -24,7 +24,7 @@ simulator S uses A simulates R() {
   initial state I {
     match message with
     | A.start(pt) => {
-        if (true) {
+        if (envport = ()) {
           send A.stop and transition F.
         }
         else {

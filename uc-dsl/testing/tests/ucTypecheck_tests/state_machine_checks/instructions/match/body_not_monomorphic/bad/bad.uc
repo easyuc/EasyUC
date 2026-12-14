@@ -12,10 +12,10 @@ functionality F implements D {
   initial state I {
    match message with
      x@D.D.bla => {
-		match [] with 
-		| []      => { fail. }
-		| x :: xs => { fail. } 
-		end
+                match [] with 
+                | []      => { fail. }
+                | x :: xs => { fail. } 
+                end
      }
    end
   }

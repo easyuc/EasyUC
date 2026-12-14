@@ -15,7 +15,7 @@ functionality F implements D {
    match message with
      x@D.D.bla => {
 		match One 3 false with 
-		| Two => {fail.} 
+		| One _ x => {fail.} 
                 | _   => {fail.}
 		end
      }

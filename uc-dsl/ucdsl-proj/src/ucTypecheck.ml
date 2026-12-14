@@ -529,12 +529,16 @@ let merge_state_analyses (sas : state_analysis list) : state_analysis =
   | [sa]      -> sa
   | sa :: sas -> List.fold_left merge_state_analysis sa sas
 
-(* envport is only defined in real and ideal functionalities: *)
+(* envport is only defined with type port -> bool in real and ideal
+   functionalities; it's useless in simulators, where we give it
+   type unit to discourage its use *)
 
 let augment_env_with_state_context
     (env : EcEnv.env) (sc : state_context) : EcEnv.env =
     Var.bind_locals
-    ((if sc.kind <> SimKind then [(envport_id, tfun port_ty tbool)] else []) @
+    ((if sc.kind = SimKind
+      then [(envport_id, tunit)]
+      else [(envport_id, tfun port_ty tbool)]) @
      List.map
      (fun (_, id) -> (id, port_ty))
      (QidMap.bindings sc.internal_ports) @
@@ -1426,8 +1430,20 @@ let check_toplevel_match_clause
     (l : EcLocation.t) (env : env) (ue : unienv) (gindty : ty)
     (clause : match_clause) :
     (symbol * bindings) option * instruction list located =
-  match fst clause with
+  let id_or_wild_ppat_to_sym_opt (ppat : ppattern) : symbol option located =
+    let l = loc ppat in
+    match unloc ppat with
+    | PPApp ((pq, None), []) ->
+        (match unloc pq with
+         | ([], x) -> mk_loc l (Some x)
+         | _       -> failure "cannot happen")
+    | PPAny                  -> mk_loc l None
+    | _                      -> failure "cannot happen" in
+  match unloc (fst clause) with
   | PPAny                       -> (None, snd clause)
+  | PPTuple  _                  -> failure "cannot happen"
+  | PPRecord _                  -> failure "cannot happen"
+  | PPAs     _                  -> failure "cannot happen"
   | PPApp ((cname, tvi), cargs) ->
       let filter = fun _ op -> EcDecl.is_ctor op in
       let tvi = tvi |> EcUtils.omap (transtvi env ue) in
@@ -1452,8 +1468,9 @@ let check_toplevel_match_clause
                (InvalidMatch
                 (FXE_CtorInvalidArity (snd (unloc cname), args_exp, args_got)));
 
-          let cargs_lin =
-            List.filter_map (fun o -> EcUtils.omap unloc (unloc o)) cargs in
+          let cargs = List.map id_or_wild_ppat_to_sym_opt cargs in
+
+          let cargs_lin = List.filter_map unloc cargs in
           if has_dup cargs_lin
           then tyerror cname.pl_loc env (InvalidMatch FXE_MatchNonLinear);
 
@@ -1467,7 +1484,7 @@ let check_toplevel_match_clause
           (try EcUnify.unify env ue (toarrow ctorty pty) opty with
            | EcUnify.UnificationFailure _ -> assert false);
           unify_or_fail env ue l ~expct:pty gindty;
-          let create o = EcIdent.create (EcUtils.omap_dfl unloc "_" o) in
+          let create o = EcIdent.create (EcUtils.odfl "_" o) in
           let pvars =
             List.map
             (fun x -> mk_loc (loc x) (create (unloc x)))
