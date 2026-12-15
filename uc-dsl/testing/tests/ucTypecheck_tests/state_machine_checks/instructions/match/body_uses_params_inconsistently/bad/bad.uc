@@ -13,9 +13,9 @@ functionality F implements D {
    var a : int; var b : bool;
    match message with
      x@D.D.bla => {
-		match [] with 
-		| []      => { fail. }
-		| x :: xs => {
+                match [] with 
+                | []      => { fail. }
+                | x :: xs => {
                     if (true) {
                       a <- x; fail.
                     }
@@ -23,7 +23,7 @@ functionality F implements D {
                       b <- x; fail.
                     }
                   }
-		end
+                end
      }
    end
   }

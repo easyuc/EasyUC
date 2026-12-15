@@ -137,6 +137,9 @@ let rec print_code (sim_uses : string option)
     | _ -> ()
     in
  *)
+  let print_fail_instr () : unit =
+    () (*Format.fprintf ppf "@[%s <- None;@]" _r*)
+  in
   let print_ite_instr form thencode elsecodeo : unit =
     Format.fprintf ppf "@[if (%a) {@]@;<0 2>@[<v>" pp_ex form;
     print_code sim_uses
@@ -616,7 +619,7 @@ let print_instr_proof_step_match
 
 let print_instr_proof_step_fail (ppf : Format.formatter) (ret_pfx : string) : unit =
   Format.fprintf ppf
-                   "@[%s sp 2. skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx                 
+                   "@[%s sp 1. skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx                 
 
 let print_proof_state_match
     (metric_name : string) (module_name : string) (root : string)
@@ -810,7 +813,7 @@ let print_SIM_proof_state_match (root : string)
                 end
               | Fail ->
                 Format.fprintf ppf
-                   "@[%s sp 1. skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx
+                   "@[%s skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx
             in
             let code = EcLocation.unloc code in
             List.iter (fun it -> Format.fprintf ppf "@[%a@]"

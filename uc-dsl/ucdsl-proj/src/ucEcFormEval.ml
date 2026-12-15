@@ -454,7 +454,7 @@ let process_delta_when_args_are_addr_literals p tc =
     let is_list_cons (form : EcCoreFol.form) : bool =
       print_endline "is_list_cons";
       pp_form tc form;
-      let lcp = EcPath.fromqsymbol (["Top"; "List"],"::") in
+      let lcp = EcPath.fromqsymbol (["System"; "List"],"::") in
       let is =
       match form.f_node with
       | Fop (p, _) -> print_endline (EcPath.tostring p);
@@ -468,7 +468,7 @@ let process_delta_when_args_are_addr_literals p tc =
     let is_empty_list (form : EcCoreFol.form) : bool =
       print_endline "is_empty_list";
       pp_form tc form;
-      let elp = EcPath.fromqsymbol (["Top"; "List"],"[]") in
+      let elp = EcPath.fromqsymbol (["System"; "List"],"[]") in
       let is =
       match form.f_node with
       | Fop (p, _) when p = elp -> true

@@ -23,7 +23,8 @@ val enter_theory : EcSymbols.symbol -> EcTypes.is_local -> thmode -> scenv -> sc
 
 val exit_theory  :
   ?clears:EcPath.path list ->
-  ?pempty:[ `ClearOnly | `Full | `No ] ->
+  ?pempty:[ `ClearOnly | `Full | `Alias | `No ] ->
+  ?source:EcPath.path ->
   scenv -> EcSymbols.symbol * EcEnv.Theory.compiled_theory option * scenv
 
 val import : EcPath.path -> scenv -> scenv
@@ -37,3 +38,4 @@ val add_th  : import:bool -> EcEnv.Theory.compiled_theory -> scenv -> scenv
 val require : EcEnv.Theory.compiled_theory -> scenv -> scenv
 
 val astop : scenv -> scenv
+val reroot : EcPath.path -> scenv -> scenv

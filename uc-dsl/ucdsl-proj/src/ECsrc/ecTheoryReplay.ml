@@ -36,7 +36,7 @@ and 'a ovrhooks = {
   henv      : 'a -> EcSection.scenv;
   hadd_item : 'a -> import:bool -> EcTheory.theory_item_r -> 'a;
   hthenter  : 'a -> thmode -> symbol -> is_local -> 'a;
-  hthexit   : 'a -> import:bool -> [`Full | `ClearOnly | `No] -> 'a;
+  hthexit   : 'a -> import:bool -> ?source:EcPath.path -> [`Full | `Alias | `ClearOnly | `No] -> 'a;
   herr      : 'b . ?loc:EcLocation.t -> string -> 'b;
 }
 
@@ -1315,16 +1315,19 @@ and replay_crbinding (ove : _ ovrenv) (subst, ops, proofs, scope) (import, bindi
 
 (* -------------------------------------------------------------------- *)
 and replay_alias
-  (ove : _ ovrenv) (subst, ops, proofs, scope) (import, name, target)
+  (ove : _ ovrenv) (subst, ops, proofs, scope) (import, name, targets)
 =
   let scenv = ove.ovre_hooks.henv scope in
   let env = EcSection.env scenv in
-  let p = EcSubst.subst_path subst target in
+  let targets = List.map (EcSubst.subst_path subst) targets in
+  let subst, name = rename ove subst (`Theory, name) in
 
-  if is_none (EcEnv.Theory.by_path_opt p env) then
+  if List.for_all
+       (fun p -> is_some (EcEnv.Theory.by_path_opt p env)) targets
+  then
+    let scope = ove.ovre_hooks.hadd_item scope ~import (Th_alias (name, targets)) in
     (subst, ops, proofs, scope)
   else
-    let scope = ove.ovre_hooks.hadd_item scope ~import (Th_alias (name, p)) in
     (subst, ops, proofs, scope)
 
 (* -------------------------------------------------------------------- *)
@@ -1378,8 +1381,8 @@ and replay1 (ove : _ ovrenv) (subst, ops, proofs, scope) (hidden, item) =
   | Th_instance _ ->
     (subst, ops, proofs, scope)
 
-  | Th_alias (name, target) ->
-     replay_alias ove (subst, ops, proofs, scope) (item.ti_import, name, target)
+  | Th_alias (name, targets) ->
+     replay_alias ove (subst, ops, proofs, scope) (item.ti_import, name, targets)
 
   | Th_crbinding (binding, lc) when not hidden ->
      replay_crbinding ove (subst, ops, proofs, scope) (item.ti_import, binding, lc)
@@ -1404,15 +1407,61 @@ and replay1 (ove : _ ovrenv) (subst, ops, proofs, scope) (hidden, item) =
           else subovrds.evc_lemmas.ev_global; }
       in
 
+      (* The theory [T] this one is to be replaced with, once cleared,
+       * by [theory ox <- T] *)
+      let target =
+        match subovrds.evc_target with
+        | Some (p, true) -> Some (EcSubst.subst_path subst p)
+        | _ -> None in
+
+      (* The override replaces a pristine copy of a theory by another
+         pristine copy of the same theory: the two are indiscernible, so
+         the items are not replayed and compared one by one, every path
+         of the source copy is redirected to the target instead. *)
+      let pristine =
+        match target, cth.cth_source with
+        | Some tp, Some { ths_base } when List.is_empty ove.ovre_rnms -> begin
+            let env = EcSection.env (ove.ovre_hooks.henv scope) in
+            match EcEnv.Theory.by_path_opt ~mode:`All tp env with
+            | Some { cth_source = Some { ths_base = tb }; cth_mode } ->
+                EcPath.p_equal ths_base tb && cth_mode = thmode
+            | _ -> false
+          end
+        | _ -> false in
+
       let (subst, ops, proofs, subscope) =
+        if pristine then
+          let subst =
+            EcSubst.add_path subst ~src:(xpath ove ox) ~dst:(oget target) in
+          (subst, ops, proofs, scope)
+        else
         let new_local = odfl cth.cth_loca ove.ovre_local in
         let subscope = ove.ovre_hooks.hthenter scope thmode x new_local in
         let (subst, ops, proofs, subscope) =
           List.fold_left
             (fun state item -> replay1 subove state (hidden, item))
             (subst, ops, proofs, subscope) cth.cth_items in
-        let scope = ove.ovre_hooks.hthexit ~import:(not hidden) subscope `Full in
+        let pempty = if is_some target then `Alias else `Full in
+        let scope = ove.ovre_hooks.hthexit ~import:(not hidden) subscope pempty in
         (subst, ops, proofs, scope)
+
+      in
+
+      (* If the overridden theory has been cleared, leave an alias to
+       * its target, so that a later theory override whose target is
+       * the theory being built can find what [ox] has been replaced
+       * with. *)
+      let subscope =
+        match target with
+        | None ->
+           subscope
+        | Some target ->
+           let env = EcSection.env (ove.ovre_hooks.henv subscope) in
+           let xpath = EcPath.pqname (EcEnv.root env) x in
+           if is_some (EcEnv.Theory.by_path_opt ~mode:`All xpath env) then
+             subscope
+           else
+             ove.ovre_hooks.hadd_item subscope ~import:false (Th_alias (x, [target]))
 
       in (subst, ops, proofs, subscope)
   end
@@ -1420,7 +1469,7 @@ and replay1 (ove : _ ovrenv) (subst, ops, proofs, scope) (hidden, item) =
 (* -------------------------------------------------------------------- *)
 let replay (hooks : 'a ovrhooks)
   ~abstract ~override_locality ~incl ~clears ~renames
-  ~opath ~npath ovrds (scope : 'a) (name, hidden, items, base_local)
+  ~opath ~npath ?source ovrds (scope : 'a) (name, hidden, items, base_local)
 =
   let subst = EcSubst.add_path EcSubst.empty ~src:opath ~dst:npath in
   let ove   = {
@@ -1444,7 +1493,8 @@ let replay (hooks : 'a ovrhooks)
       List.fold_left
         (fun state item -> replay1 ove state (hidden, item))
         (subst, Mp.empty, [], scope) items in
-     let scope = if incl then scope else hooks.hthexit scope ~import:true `No in
+     let scope =
+       if incl then scope else hooks.hthexit scope ~import:true ?source `No in
     (List.rev proofs, scope)
 
   with EcEnv.DuplicatedBinding x ->

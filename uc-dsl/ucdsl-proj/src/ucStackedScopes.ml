@@ -88,7 +88,14 @@ let require_theory ((nm, name, export) : require_t) : unit =
   (! scopes_stack)
 
 let require_theory_start (name : string) (thmode : EcTheory.thmode) : unit =
-  let new_ = EcScope.Theory.require_start (current_scope ()) name thmode in
+  let ri =
+    {rqd_name      = name;
+     rqd_namespace = None;   (* must be None *)
+     rqd_kind      = `EcA;   (* dummy *)
+     rqd_digest    = "";     (* dummy *)
+     rqd_direct    = false;  (* dummy *)
+    } in
+  let new_ = EcScope.Theory.require_start (current_scope ()) ri thmode in
   scopes_stack := new_ :: (! scopes_stack)
 
 let require_theory_finish (name : string) : unit =

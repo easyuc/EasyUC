@@ -225,6 +225,20 @@ end = struct
     | FXE_MatchDupBranches ->
         msg "this pattern matching contains duplicated branches"
 
+    | FXE_MatchRedundant ->
+        msg "this branch is unreachable: its pattern is covered by the previous ones"
+
+    | FXE_MatchNested ->
+        msg "nested patterns are not supported here"
+
+    | FXE_MatchBoolean ->
+        msg "boolean constants cannot be used in patterns: \
+             `bool' is not a datatype"
+
+    | FXE_MatchRootBinder x ->
+        msg "the variable `%s' cannot be bound here: in a statement, a pattern \
+             variable must occur below a constructor" x
+
     | FXE_MatchPartial ids ->
         msg "this pattern matching is non-exhaustive, %a %s missing"
           (EcPrinting.pp_list ",@ " pp_symbol) ids
@@ -414,9 +428,16 @@ end = struct
               instance
           end
         in
-        let pp_kind fmt = function
+        let pp_kind (long : bool) fmt = function
+          | `Op (p, _, _) when long ->
+              let (nm, x) = EcPath.toqsymbol p in
+              let nm =
+                match nm with
+                | r :: nm when r = EcCoreLib.i_top || r = EcCoreLib.i_sys -> nm
+                | _ -> nm in
+              Format.fprintf fmt "operator `%a'" EcSymbols.pp_qsymbol (nm, x)
           | `Op (p, _, _) ->
-              Format.fprintf fmt "operator `%a'" EcPrinting.pp_path p
+              Format.fprintf fmt "operator `%a'" (EcPrinting.pp_opname env) p
           | `Pv (pv, _) ->
               Format.fprintf fmt "program variable `%a'" (EcPrinting.pp_pv env) pv
           | `Lc (id, _) ->
@@ -444,7 +465,7 @@ end = struct
         in
         begin match failures with
         | [(cand, fail)] ->
-            msg "%a cannot be applied" pp_kind cand;
+            msg "%a cannot be applied" (pp_kind false) cand;
             pp_args ();
             msg "@[<v>%a@]" pp_details (cand, fail)
         | _ ->
@@ -454,7 +475,7 @@ end = struct
             List.iter
               (fun (cand, fail) ->
                 msg "  [%a]:@\n    @[<v>%a@]@\n"
-                  pp_kind cand pp_details (cand, fail))
+                  (pp_kind true) cand pp_details (cand, fail))
               failures
         end
 

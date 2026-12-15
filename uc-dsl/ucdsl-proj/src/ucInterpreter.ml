@@ -1,4 +1,3 @@
-
 (* UcInterpreter module *)
 
 open Format
@@ -345,7 +344,7 @@ let int_lt_form (n1 : form) (n2 : form) : form =
 let int_le_form (n1 : form) (n2 : form) : form =
   f_app int_le_op [n1; n2] tbool
 
-let uc_qsym_prefix_distr = ["Top"; "Distr"]
+let uc_qsym_prefix_distr = ["System"; "Distr"]
 
 let support_op (ty : ty) : form =
   f_op (EcPath.fromqsymbol (uc_qsym_prefix_distr, "support")) [ty]
@@ -1067,11 +1066,12 @@ type local_context       = local_context_frame list
    by the party) *)
 
 type local_context_base =
-  | LCB_Bound   of EcIdent.t * form  (* bound identifier - state param or
-                                        of message match clause *)
-  | LCB_Var     of EcIdent.t * ty    (* local variable *)
-  | LCB_EnvPort of form
-  | LCB_IntPort of EcIdent.t * form  (* of type port *)
+  | LCB_Bound      of EcIdent.t * form  (* bound identifier - state param or
+                                           of message match clause *)
+  | LCB_Var        of EcIdent.t * ty    (* local variable *)
+  | LCB_EnvPort    of form              (* formis the port *)
+  | LCB_EnvPortBad                      (* used for simulators *)
+  | LCB_IntPort    of EcIdent.t * form  (* of type port *)
 
 let lc_create (lcbs : local_context_base list) : local_context =
   [EcIdent.Mid.of_list
@@ -1084,6 +1084,7 @@ let lc_create (lcbs : local_context_base list) : local_context =
        | LCB_EnvPort func       ->
            (envport_id,
             (f_app envport_op [func] (tfun port_ty tbool)))
+       | LCB_EnvPortBad         -> (envport_id, f_tt)
        | LCB_IntPort (id, port) -> (id, port))
     lcbs)]
 
@@ -2963,8 +2964,8 @@ let match_ord_sme_in_state (is_sim : bool) (addr : form)
     (IdMap.bindings (unlocm sbt.vars)) in
   let mm_binds =
     List.map (fun ((id, _), f) -> (LCB_Bound (id, f))) mm_binds in
-  let envport_maybe =
-    if is_sim then [] else [LCB_EnvPort addr] in
+  let envport =
+    if is_sim then [LCB_EnvPortBad] else [LCB_EnvPort addr] in
   let internal_ports =
     List.mapi
     (fun i (_, id) -> LCB_IntPort (id, port_of_addr (i + 1)))
@@ -2979,7 +2980,7 @@ let match_ord_sme_in_state (is_sim : bool) (addr : form)
     (state_params   @
      vars           @
      mm_binds       @
-     envport_maybe  @
+     envport        @
      internal_ports
     ) in
    (lc, mm_instructs)

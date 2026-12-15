@@ -2,13 +2,12 @@ description
   Test for when simulator uses envport.
 .
 args: simulator_uses_envport.uc
-outcome:  failure
+outcome:failure
 [error: simulator_uses_envport.uc: from line 27 columns 13 to 20]
 
-operator `Top.UCBasicTypes.envport' cannot be applied to arguments of type:
+local variable `envport' cannot be applied to arguments of type:
   [1]: port
-its #1 argument is expected to have type
-  addr
-but is applied to a value of type
-  port
+it has type
+  unit
+it is applied to 1 argument(s) but takes at most 0
 .

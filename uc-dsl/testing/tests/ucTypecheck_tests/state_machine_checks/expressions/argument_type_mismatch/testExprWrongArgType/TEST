@@ -9,22 +9,22 @@ outcome: failure
   [1]: exp
   [2]: key
 the candidates cannot be applied:
-  [operator `Top.Ring.IntID.^']:
+  [operator `Ring.IntID.^']:
     its #1 argument is expected to have type
       int
     but is applied to a value of type
       exp
-  [operator `Top.Real.^']:
+  [operator `Real.^']:
     its #1 argument is expected to have type
       real
     but is applied to a value of type
       exp
-  [operator `Top.KeysExponentsAndPlainTexts.^']:
+  [operator `KeysExponentsAndPlainTexts.^']:
     its #1 argument is expected to have type
       key
     but is applied to a value of type
       exp
-  [operator `Top.Logic.^']:
+  [operator `Logic.^']:
     its #1 argument is expected to have type
       bool
     but is applied to a value of type

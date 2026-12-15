@@ -341,7 +341,10 @@ let pp_form ?(is_sim:bool=false) ?(intprts : EcIdent.t QidMap.t = QidMap.empty)
     EcFol.f_app envport_op [f_self]
       (EcTypes.tfun port_ty EcTypes.tbool) in
   let envport_subst =
-    EcSubst.add_flocal EcSubst.empty envport_id envport_self in
+    EcSubst.add_flocal EcSubst.empty envport_id
+    (if is_sim
+     then EcFol.f_tt  (* to agree with typechecker and interpreter *)
+     else envport_self) in
   let form = EcSubst.subst_form envport_subst form in
 
   let f_oget_if_addr_opt =

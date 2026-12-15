@@ -294,6 +294,16 @@ let astop (env : env) =
   { env with env_top = Some (root env); }
 
 (* -------------------------------------------------------------------- *)
+(* [reroot root env]: the theories entered in the top-level [env] are
+   bound under [root]. *)
+let reroot (root : EcPath.path) (env : env) =
+  assert (env.env_scope.ec_scope = `Theory);
+  assert (is_none (EcPath.prefix env.env_scope.ec_path));
+  assert (is_none (EcPath.prefix root));
+  assert (Mip.mem (IPPath root) env.env_comps);
+  { env with env_scope = { ec_path = root; ec_scope = `Theory; } }
+
+(* -------------------------------------------------------------------- *)
 let gstate (env : env) =
   env.env_gstate
 
@@ -319,6 +329,29 @@ let empty_mc params = {
 }
 
 (* -------------------------------------------------------------------- *)
+(* Merge the members of [mc2] into [mc1].  Entries keep their original
+ * paths; bindings of [mc2] shadow same-named bindings of [mc1] (the
+ * most recently merged component wins, as with imports). *)
+let mc_merge (mc1 : mc) (mc2 : mc) =
+  let merge m1 m2 =
+    MMsym.fold
+      (fun x vs acc -> List.fold_right (fun v acc -> MMsym.add x v acc) vs acc)
+      m2 m1 in
+
+  { mc_parameters = mc1.mc_parameters;
+    mc_modules    = merge mc1.mc_modules     mc2.mc_modules;
+    mc_modsigs    = merge mc1.mc_modsigs     mc2.mc_modsigs;
+    mc_tydecls    = merge mc1.mc_tydecls     mc2.mc_tydecls;
+    mc_operators  = merge mc1.mc_operators   mc2.mc_operators;
+    mc_axioms     = merge mc1.mc_axioms      mc2.mc_axioms;
+    mc_theories   = merge mc1.mc_theories    mc2.mc_theories;
+    mc_variables  = merge mc1.mc_variables   mc2.mc_variables;
+    mc_functions  = merge mc1.mc_functions   mc2.mc_functions;
+    mc_typeclasses= merge mc1.mc_typeclasses mc2.mc_typeclasses;
+    mc_rwbase     = merge mc1.mc_rwbase      mc2.mc_rwbase;
+    mc_components = merge mc1.mc_components  mc2.mc_components; }
+
+(* -------------------------------------------------------------------- *)
 let empty_norm_cache =
   { norm_mp   = Mm.empty;
     norm_xpv  = Mx.empty;
@@ -333,6 +366,8 @@ let empty gstate =
 
   let env_current =
     let icomps = MMsym.add name (IPPath path) MMsym.empty in
+    let icomps =
+      MMsym.add EcCoreLib.i_sys (IPPath EcCoreLib.p_sys) icomps in
     { (empty_mc None) with mc_components = icomps } in
 
   let empty_crbindings : crbindings =
@@ -347,7 +382,11 @@ let empty gstate =
     env_gstate   = gstate;
     env_scope    = { ec_path = path; ec_scope = `Theory; };
     env_current  = env_current;
-    env_comps    = Mip.singleton (IPPath path) (empty_mc None);
+    env_comps    =
+      Mip.of_list [
+        (IPPath path           , empty_mc None);
+        (IPPath EcCoreLib.p_sys, empty_mc None);
+      ];
     env_locals   = MMsym.empty;
     env_memories = Mmem.empty;
     env_actmem   = None;
@@ -367,8 +406,20 @@ let empty gstate =
     env_thenvs   = Mp.empty; }
 
 (* -------------------------------------------------------------------- *)
+(* The normalisation cache is a [ref] in a persistent [env]. Its
+   entries are about module and procedure paths, and are only valid
+   for the bindings of the environment that computed them. Every
+   operation that binds a component (a theory or a module, which may
+   bring new such paths) or enters a new scope gives the new
+   environment its own copy of the cache: what is cached there must
+   not reach the environment it was derived from, which may be used
+   again (failed command, undo, reset, end of section). *)
+let fork_norm (env : env) =
+  { env with env_norm = ref !(env.env_norm) }
+
+(* -------------------------------------------------------------------- *)
 let copy (env : env) =
-  { env with env_gstate = EcGState.copy env.env_gstate }
+  { (fork_norm env) with env_gstate = EcGState.copy env.env_gstate }
 
 (* -------------------------------------------------------------------- *)
 type lookup_error = [
@@ -409,10 +460,15 @@ exception NotReducible
 (* -------------------------------------------------------------------- *)
 exception DuplicatedBinding of symbol
 
+(* [System.X] must always name the system theory [X]. *)
+exception ReservedBinding of symbol
+
 let _ = EcPException.register (fun fmt exn ->
   match exn with
   | DuplicatedBinding s ->
     Format.fprintf fmt "the symbol %s already exists" s
+  | ReservedBinding s ->
+    Format.fprintf fmt "the name %s is reserved" s
   | _ -> raise exn)
 
 (* -------------------------------------------------------------------- *)
@@ -634,8 +690,9 @@ module MC = struct
 
     | x :: qn ->
         let x = if x = EcCoreLib.i_self then EcCoreLib.i_top else x in
+        let top = MMsym.last x env.env_current.mc_components in
         let p =
-          (MMsym.last x env.env_current.mc_components) |>
+          top |>
             obind
               (fun p ->
                 match p, qn with
@@ -643,7 +700,27 @@ module MC = struct
                 | IPIdent _, _  -> None
                 | IPPath  p, _  -> Some (IPPath (path_of_qn p qn)))
         in
-          p |> obind (fun p -> Mip.find_opt p env.env_comps)
+
+        match p |> obind (fun p -> Mip.find_opt p env.env_comps) with
+        | Some _ as mc -> mc
+        | None ->
+          (* A theory alias is only a component of its enclosing
+           * theory, that names the components of its target: follow
+           * the components of [qn] one by one. *)
+          let rec follow (mc : mc) (qn : symbol list) =
+            match qn with
+            | [] -> Some mc
+            | x :: qn ->
+                match MMsym.last x mc.mc_components with
+                | Some (IPPath _ as p) ->
+                    Mip.find_opt p env.env_comps
+                      |> obind (fun mc -> follow mc qn)
+                | _ -> None in
+
+          match top, qn with
+          | Some (IPPath _ as p), _ :: _ ->
+              Mip.find_opt p env.env_comps |> obind (fun mc -> follow mc qn)
+          | _ -> None
 
   (* ------------------------------------------------------------------ *)
   let lookup ?(unique = false) proj (qn, x) env =
@@ -1026,7 +1103,29 @@ module MC = struct
     { mc with mc_theories = MMsym.add x obj mc.mc_theories }
 
   let lookup_theory qnx env =
-    match lookup (fun mc -> mc.mc_theories) qnx env with
+    (* A theory alias [x = T] is a component [x] of its enclosing
+     * theory, that names [T]. *)
+    let by_alias ((qn, x) : qsymbol) =
+      match lookup_mc qn env |> obind (fun mc -> MMsym.last x mc.mc_components) with
+      | Some (IPPath p) -> begin
+          match p.EcPath.p_node with
+          | EcPath.Pqname (q, y) ->
+              Mip.find_opt (IPPath q) env.env_comps
+                |> obind (fun mc -> MMsym.last y mc.mc_theories)
+                |> obind (fun (q, th) ->
+                     match q with
+                     | IPPath q when EcPath.p_equal p q -> Some (IPPath q, ([], th))
+                     | _ -> None)
+          | _ -> None
+        end
+      | _ -> None in
+
+    let th =
+      match lookup (fun mc -> mc.mc_theories) qnx env with
+      | None -> by_alias qnx
+      | th -> th in
+
+    match th with
     | None -> lookup_error (`QSymbol qnx)
     | Some (p, (args, obj)) -> (_downpath_for_th env p args, obj)
 
@@ -1034,8 +1133,15 @@ module MC = struct
     import ?name (_up_theory true) (IPPath p) th env
 
   (* -------------------------------------------------------------------- *)
-  let _up_mc ?name candup mc p =
+  (* [_up_mc] rejects a component named [System] (see [ReservedBinding]).
+     [~check:false] skips this test. It is used for the temporary scope
+     opened to type a module or a module type:
+     - a module is checked later, when it is bound;
+     - a module type is never bound as a component. *)
+  let _up_mc ?name ?(check = true) candup mc p =
     let name = odfl (ibasename p) name in
+    if check && name = EcCoreLib.i_sys then
+      raise (ReservedBinding name);
     if not candup && MMsym.last name mc.mc_components <> None then
       raise (DuplicatedBinding name);
     { mc with mc_components =
@@ -1160,9 +1266,37 @@ module MC = struct
       | Th_baserw (x, _) ->
           (add2mc _up_rwbase x (expath x) mc, None)
 
-      | Th_alias _ ->
-          (* FIXME:ALIAS *)
-          (mc, None)
+      | Th_alias (name, targets) -> begin
+          (* Alias entries resolve to their targets.  A single-target
+           * alias is a pure component redirection; a packed alias
+           * (several targets) gets a merged component built from the
+           * sibling targets (enforced in [EcScope.Theory.alias]),
+           * whose entries keep the targets' paths. *)
+          match targets with
+          | [target] ->
+              (_up_mc ~name false mc (IPPath target), None)
+
+          | targets ->
+              let mc_of_target (target : path) =
+                let tname = EcPath.basename target in
+                let tcth  =
+                  List.find_map_opt
+                    (fun item ->
+                      match item.ti_item with
+                      | Th_theory (x, tcth) when x = tname -> Some tcth
+                      | _ -> None)
+                    cth.cth_items in
+                (* enforced by [EcScope.Theory.alias] *)
+                let tcth = oget tcth in
+                let ((_, tmc), _) = mc_of_theory_r subscope (tname, tcth) in
+                tmc in
+
+              let merged =
+                List.fold_left mc_merge (empty_mc None)
+                  (List.map mc_of_target targets) in
+              let mc = _up_mc false mc (IPPath (expath name)) in
+              (mc, Some ((name, merged), []))
+        end
       | Th_export    _
       | Th_addrw     _
       | Th_instance  _
@@ -1189,20 +1323,20 @@ module MC = struct
       raise (DuplicatedBinding (EcPath.basename path));
 
     bind_submcs
-      { env with env_comps = Mip.add (IPPath path) mc env.env_comps }
+      { (fork_norm env) with env_comps = Mip.add (IPPath path) mc env.env_comps }
       path submcs
 
   and bind_submcs env path submcs =
     List.fold_left (bind_submc^~ path) env submcs
 
-  and bind_mc x mc env =
+  and bind_mc ?check x mc env =
     let path = EcPath.pqname (root env) x in
 
-    { env with
-        env_current = _up_mc true env.env_current (IPPath path);
+    { (fork_norm env) with
+        env_current = _up_mc ?check true env.env_current (IPPath path);
         env_comps =
           Mip.change
-            (fun mc -> Some (_up_mc false (oget mc) (IPPath path)))
+            (fun mc -> Some (_up_mc ?check false (oget mc) (IPPath path)))
             (IPPath (root env))
             (Mip.add (IPPath path) mc env.env_comps); }
 
@@ -1259,6 +1393,11 @@ let enter mode (name : symbol) (env : env) =
   if Mip.find_opt (IPPath path) env.env_comps <> None then
     raise (DuplicatedBinding name);
 
+  (* The new scope gets its own normalisation cache: what is cached in
+     it, e.g. while typing the body of a module, may be about paths
+     that are not bound in [env], and must not reach [env]. *)
+  let env = fork_norm env in
+
   match mode, env.env_scope.ec_scope with
   | `Theory, `Theory ->
       let env = MC.bind_mc name (empty_mc None) env in
@@ -1268,7 +1407,7 @@ let enter mode (name : symbol) (env : env) =
 
   | `Module [], `Module mpath ->
       let mpath = EcPath.mqname mpath name in
-      let env   = MC.bind_mc name (empty_mc None) env in
+      let env   = MC.bind_mc ~check:false name (empty_mc None) env in
         { env with
             env_scope = { ec_path = path; ec_scope = `Module mpath; };
             env_item  = []; }
@@ -1276,14 +1415,14 @@ let enter mode (name : symbol) (env : env) =
   | `Module params, `Theory ->
       let idents = List.map (fun (x, _) -> EcPath.mident x) params in
       let mpath  = EcPath.mpath_crt path idents None in
-      let env    = MC.bind_mc name (empty_mc (Some params)) env in
+      let env    = MC.bind_mc ~check:false name (empty_mc (Some params)) env in
         { env with
             env_scope = { ec_path = path; ec_scope = `Module mpath; };
             env_item  = []; }
 
   | `Fun, `Module mpath ->
       let xpath = EcPath.xpath mpath name in
-      let env   = MC.bind_mc name (empty_mc None) env in (* FIXME: remove *)
+      let env   = MC.bind_mc ~check:false name (empty_mc None) env in (* FIXME: remove *)
         { env with
             env_scope = { ec_path = path; ec_scope = `Fun xpath; };
             env_item  = []; }
@@ -3500,6 +3639,7 @@ module Theory = struct
   type compiled = env Mp.t
 
   type compiled_theory = {
+    root     : path;
     name     : symbol;
     ctheory  : t;
     compiled : compiled;
@@ -3548,18 +3688,39 @@ module Theory = struct
       Option.get (Mp.find_opt p env.env_thenvs)
 
 (* ------------------------------------------------------------------ *)
-  let rebind_alias (name : symbol) (path : path) (env : env) =
-    let th = by_path path env in
-    let src = EcPath.pqname (root env) name in
-    let env = MC.import_theory ~name path th env in
-    let env = MC.import_mc ~name (IPPath path) env in
-    let env = { env with env_albase = Mp.add path src env.env_albase } in
-    env
+  let rebind_alias (name : symbol) (paths : path list) (env : env) =
+    match paths with
+    | [path] ->
+        let th = by_path path env in
+        let src = EcPath.pqname (root env) name in
+        let env = MC.import_theory ~name path th env in
+        let env = MC.import_mc ~name (IPPath path) env in
+        let env = { env with env_albase = Mp.add path src env.env_albase } in
+        env
+
+    | paths ->
+        (* Packed alias: merge the targets' components under the alias
+         * name.  Entries keep their original paths, so resolution
+         * always yields the aliased objects -- no copies.  Contrary to
+         * [MC.bind_mc], rebinding must be idempotent: the alias is
+         * rebound on every import of the enclosing theory. *)
+        let mc_of (p : path) =
+          oget (Mip.find_opt (IPPath p) env.env_comps) in
+        let merged =
+          List.fold_left mc_merge (empty_mc None) (List.map mc_of paths) in
+        let apath = IPPath (EcPath.pqname (root env) name) in
+        { (fork_norm env) with
+            env_current = MC._up_mc true env.env_current apath;
+            env_comps =
+              Mip.change
+                (fun mc -> Some (MC._up_mc true (oget mc) apath))
+                (IPPath (root env))
+                (Mip.add apath merged env.env_comps); }
 
   (* ------------------------------------------------------------------ *)
-  let alias ?(import = true) (name : symbol) (path : path) (env : env) =
-    let env = if import then rebind_alias name path env else env in
-    { env with env_item = mkitem ~import (Th_alias (name, path)) :: env.env_item }
+  let alias ?(import = true) (name : symbol) (paths : path list) (env : env) =
+    let env = if import then rebind_alias name paths env else env in
+    { env with env_item = mkitem ~import (Th_alias (name, paths)) :: env.env_item }
 
   (* ------------------------------------------------------------------ *)
   let aliases (env : env) =
@@ -3682,6 +3843,7 @@ module Theory = struct
      (env : env)
   =
     let { cth_items = items; cth_mode = mode; } = cth.ctheory in
+    let env = fork_norm env in
     let env = MC.bind_theory cth.name cth.ctheory env in
     let env = {
       env with
@@ -3832,11 +3994,14 @@ module Theory = struct
       in (cleared, omap (fun item_r -> { item with ti_item = item_r; }) item_r)
 
   (* ------------------------------------------------------------------ *)
-  type clear_mode = [`Full | `ClearOnly | `No]
+  (* [`Alias] is [`Full], but also drops a theory whose items are all
+   * aliases. *)
+  type clear_mode = [`Full | `Alias | `ClearOnly | `No]
 
   let close
     ?(clears : path list = [])
     ?(pempty : clear_mode = `No)
+    ?(source : path option)
      (loca   : is_local)
      (mode   : thmode)
      (env    : env)
@@ -3848,35 +4013,40 @@ module Theory = struct
       else snd (filter_th clears (root env) Sp.empty items) in
 
     let items =
+      let is_alias (item : theory_item) =
+        match item.ti_item with Th_alias _ -> true | _ -> false in
+
       match items, pempty with
       | None, (`No | `ClearOnly) -> Some []
+      | Some items, `Alias when List.for_all is_alias items -> None
       | _, _ -> items
     in
 
     items |> omap (fun items ->
       let ctheory =
         { cth_items  = items
-        ; cth_source = None
+        ; cth_source = omap (fun ths_base -> { ths_base }) source
         ; cth_loca   = loca
         ; cth_mode   = mode
         } in
 
-      let root = env.env_scope.ec_path in
-      let name = EcPath.basename root in
+      let path = env.env_scope.ec_path in
+      let name = EcPath.basename path in
+      let root = oget (EcPath.prefix path) in
 
       let compiled =
         Mp.filter
-          (fun path _ -> EcPath.isprefix ~prefix:root ~path)
+          (fun p _ -> EcPath.isprefix ~prefix:path ~path:p)
           env.env_thenvs in
       let compiled = Mp.add env.env_scope.ec_path env compiled in
 
-      { name; ctheory; compiled; }
+      { root; name; ctheory; compiled; }
     )
 
   (* ------------------------------------------------------------------ *)
   let require (compiled : compiled_theory) (env : env) =
     let cth    = compiled.ctheory in
-    let rootnm = EcCoreLib.p_top in
+    let rootnm = compiled.root in
     let thpath = EcPath.pqname rootnm compiled.name in
 
     let env =
@@ -3900,7 +4070,16 @@ module Theory = struct
     let comps = env.env_comps in
     let comps = Mip.add (IPPath rootnm) topmc comps in
 
-    let env = { env with env_current = current; env_comps = comps; } in
+    (* So that [Top.X] also names a system theory [X]. *)
+    let comps =
+      if EcPath.p_equal rootnm EcCoreLib.p_top then comps else
+        Mip.change (fun mc ->
+            let mc = oget mc in
+            let mc = MC._up_theory false mc compiled.name (IPPath thpath, cth) in
+            Some (MC._up_mc false mc (IPPath thpath)))
+          (IPPath EcCoreLib.p_top) comps in
+
+    let env = { (fork_norm env) with env_current = current; env_comps = comps; } in
 
     match cth.cth_mode with
     | `Abstract ->
