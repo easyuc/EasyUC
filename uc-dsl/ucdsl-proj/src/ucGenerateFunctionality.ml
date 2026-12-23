@@ -511,9 +511,45 @@ let clone_sim_inter (ppf : Format.formatter) (id : string) =
 let print_instr_proof_step_assign (ppf : Format.formatter) : unit =
   Format.fprintf ppf "@[sp 1. (*Assign instruction*)@]@;"
 
-let print_instr_proof_step_sample (ppf : Format.formatter) : unit =
+let print_instr_proof_step_sample (ppf : Format.formatter)
+      (root,st_id,st : string * string * state_body_tyd): unit =
   Format.fprintf ppf
-    "@[seq 1 : (#pre). rnd. skip. move => />;smt(). (*Sample instruction*)@]@;"
+    "@[seq 1 : (%s._st = %s %a/\ r = None /\ metric %s._st = n). conseq (_ : true ==> true). auto. (*Sample instruction*)@]@;" root st_id
+    (fun ppf -> Mid.iter (fun _ _ -> Format.fprintf  ppf "_ " )) st.params root
+
+let retvar depth = match depth with
+    | 0 -> "_r"
+    | i -> "_r"^ string_of_int (i-1)
+
+let print_instr_proof_seq_IF
+      (metricname,modulename,state_name : string * string * (string -> string))
+      (ppf : Format.formatter)
+      (skipno,depth,st_id : int * int * string): unit =
+  let statename = state_name st_id in
+  let r = retvar depth in  
+  Format.fprintf ppf
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  skipno statename modulename _st r metricname modulename metricname
+
+let print_instr_proof_seq_SIM
+      (metricname,modulename,state_name : string * string * (string -> string))
+      (ppf : Format.formatter)
+      (skipno,depth,st_id : int * int * string): unit =
+  let statename = state_name st_id in
+  let r = retvar depth in  
+  Format.fprintf ppf
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  skipno statename modulename _st r metricname modulename metricname
+
+let print_instr_proof_seq_Pt
+      (metricname,modulename,st_pt,state_name : string * string * string * (string -> string))
+      (ppf : Format.formatter)
+      (skipno,depth,st_id : int * int * string): unit =
+  let statename = state_name st_id in
+  let r = retvar depth in  
+  Format.fprintf ppf
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s %s.%s = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  skipno statename modulename st_pt r metricname modulename st_pt metricname
 
 let print_instr_proof_step_ITE
       (ppf : Format.formatter)
@@ -537,27 +573,32 @@ let print_instr_proof_step_match
                       Format.fprintf ppf "@[(*branch %s*)@ %a@]@;"
                         s print_proof_code code) mcl
 
-let print_instr_proof_step_fail (ppf : Format.formatter) (ret_pfx : string) : unit =
+let print_instr_proof_step_fail (metricname : string) (ppf : Format.formatter) (ret_pfx : string) : unit =
   Format.fprintf ppf
-                   "@[%s sp 1. skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx                 
+                   "@[%s sp 1. skip. rewrite /%s /=. move => />;smt(). (*Fail instruction*)@]" ret_pfx metricname                
 
-let print_proof_state_match (root : string)
+let print_proof_state_match
+      (metric_name : string)
+      (root : string)
       (mbmap : message_body_tyd SLMap.t) (dii : porsf_info IdMap.t) (ais : (string * string * string) IdPairMap.t)
-      (ret_pfx : string) (ppf : Format.formatter)
-      (st_map : state_tyd IdMap.t) : unit =
-    let print_proof_state_match_branch (ppf : Format.formatter)
-        (state : state_tyd) : unit =
+      (ret_pfx : string)
+      (print_seq : Format.formatter -> int * int * string -> unit)
+      (ppf : Format.formatter)
+      (st_map : state_tyd IdMap.t)
+       : unit =
+    let print_proof_state_match_branch (depth : int) (ppf : Format.formatter)
+       (st_id,state : string * state_tyd) : int =
       let st = EcLocation.unloc state in
-      let rec print_proof_mm ppf (mmcs : msg_match_clause_tyd list) : unit =
-        let print_proof_mmc ppf (mmc : msg_match_clause_tyd) : unit =
+      let rec print_proof_mm (depth : int) ppf (mmcs : msg_match_clause_tyd list) : int =
+        let print_proof_mmc (depth : int) ppf (mmc : msg_match_clause_tyd) : unit =
           let rec print_proof_code ppf
-                    (code : instruction_tyd list EcLocation.located) : unit =
-            let print_instruction ppf (it : instruction_tyd) : unit =
+                    (code : instruction_tyd list EcLocation.located) : unit = 
+            let print_last_instruction ppf (it : instruction_tyd) : unit =
               match EcLocation.unloc it with
               | Assign _ ->
-                 print_instr_proof_step_assign ppf
+                 raise (Failure "!impossible!")
               | Sample _ ->
-                 print_instr_proof_step_sample ppf
+                 raise (Failure "!impossible!") 
               | ITE (_, thencode, elsecodeo) ->
                  print_instr_proof_step_ITE
                    ppf thencode elsecodeo print_proof_code
@@ -565,16 +606,21 @@ let print_proof_state_match (root : string)
                  print_instr_proof_step_match ppf mcl print_proof_code
               | SendAndTransition _ -> begin
                  Format.fprintf ppf
-                   "@[%s sp 3. skip.@]@;@[move => />;smt(%s). (*SendAndTransition instruction*)@]"
-                   ret_pfx smt_sat_lemmas
+                   "@[%s sp 3. skip.@]@;@[rewrite /%s /=. move => />;smt(%s). (*SendAndTransition instruction*)@]"
+                   ret_pfx metric_name smt_sat_lemmas
                 end
               | Fail ->
-                print_instr_proof_step_fail ppf ret_pfx
+                print_instr_proof_step_fail metric_name ppf ret_pfx
             in
             
             let code = EcLocation.unloc code in
-            List.iter (fun it -> Format.fprintf ppf "%a"
-                                   print_instruction it) code
+            let skipno = (List.length code) - 1 in
+            let last = List.nth code skipno in
+            if (skipno > 0) then
+              Format.fprintf ppf "%a" print_seq
+                (skipno, depth, st_id)
+            ;
+            Format.fprintf ppf "%a" print_last_instruction last
           in
 
           let pat_no = List.length (msg_match_clause_msg_pat_bindings mmc) in
@@ -585,53 +631,65 @@ let print_proof_state_match (root : string)
           if is_empty
           then Format.fprintf ppf
                  "@[skip. smt(). (*empty message match clause*)@]@;"
-          else print_proof_code ppf mmc.code
+          else print_proof_code ppf mmc.code;
         in
         
         if List.is_empty mmcs
-        then ()
+        then depth
         else
           let mmc = List.hd mmcs in
           let mp = get_msg_path mmc.msg_pat.msg_path_pat in
           let _, is_internal, _, _, _, _ =
             get_msg_info mp dii ais root mbmap in
           Format.fprintf ppf "@[match. (*message match*)@]@;";
+          let depth =
           if List.is_empty (List.tl mmcs)
-          then Format.fprintf ppf
+          then
+            begin
+            Format.fprintf ppf
             "@[%s skip. move => />;smt(). (*None branch of message match, dec failed*)@]@;"
-            ret_pfx
-          else print_proof_mm ppf (List.tl mmcs)
-          ;
-          if is_internal then
+            ret_pfx;
+            depth
+            end
+          else
+            print_proof_mm depth ppf (List.tl mmcs)
+          in
+            
+            if is_internal then
             Format.fprintf ppf
               "@[if. (*address check for internal messages*)@]@;"
           ;
             Format.fprintf ppf
             "@[sp %i. (*state param assignment, return value initialization*)@]@;"
-              ((Mid.cardinal st.params) + 1);
-          print_proof_mmc ppf mmc;
+            ((Mid.cardinal st.params) + 1);
+          let depth = depth + 1 in
+          print_proof_mmc depth ppf mmc;
           if is_internal then
             Format.fprintf ppf
               "@[%s skip. move => />;smt(). (*address check for internal messages failed case*)@]@;"
               ret_pfx
           ;
+            depth
       in
       
   let mmcs = List.filter (fun mmc -> not
     (UcSpecTypedSpecCommon.msg_path_pat_ends_star mmc.msg_pat.msg_path_pat)
                ) st.mmclauses in
   if List.is_empty mmcs
-  then 
+  then begin
     Format.fprintf ppf
-            "@[%s skip. move => />;smt(). (*empty state match branch code*)@]@;" ret_pfx
+      "@[%s skip. move => />;smt(). (*empty state match branch code*)@]@;" ret_pfx; depth
+    end
   else
-    print_proof_mm ppf mmcs;
+    print_proof_mm depth ppf mmcs;
   in
   Format.fprintf ppf "@[%s sp 1. (*initializing input, return value*)@]@;"
     ret_pfx;
   Format.fprintf ppf "@[match. (*state match*)@]@;";
-  IdMap.iter (fun id st -> Format.fprintf ppf "@[(*state branch %s*)@]@;%a" id
-                             print_proof_state_match_branch st) st_map
+  let _ = IdMap.fold (fun id st depth -> Format.fprintf ppf "@[(*state branch %s*)@]@;" id;
+                                         print_proof_state_match_branch depth ppf (id, st)) st_map 0 in
+  ()
+
 let print_user_fill (ppf : Format.formatter) : unit =
   Format.fprintf ppf "@[(* BEGIN USER FILL *)@;(*cannot generate body, states have cycles*)@;(* END USER FILL *)@;@]"
 
@@ -641,7 +699,8 @@ let is_lin (st_map : state_tyd IdMap.t) : bool =
 let print_lemma_metric_invoke
       (metric_name : string)
       (invar_name : string)
-      (module_name : string) 
+      (module_name : string)
+      (state_name : string -> string)
       (root : string)
       (mbmap : message_body_tyd SLMap.t) (dii : porsf_info IdMap.t)
       (ais : (string * string * string) IdPairMap.t)
@@ -665,7 +724,8 @@ let print_lemma_metric_invoke
   Format.fprintf ppf "@[sp 1. (*initializing return value*)@]@;";
   Format.fprintf ppf "@[if. (*invoke guard*)@]@;";
   Format.fprintf ppf "@[inline.@]@;";
-  print_proof_state_match root mbmap dii ais "sp 1." ppf st_map;
+  let print_seq =  print_instr_proof_seq_IF (metric_name, module_name, state_name) in
+  print_proof_state_match metric_name root mbmap dii ais "sp 1." print_seq ppf st_map;
   Format.fprintf ppf "@[skip. smt(). (*invoke guard false*)@]@;";
   Format.fprintf ppf "@[qed.@]@;@]"
   end else print_user_fill ppf
@@ -678,6 +738,7 @@ let print_IF_lemma_metric_invoke (module_name : string)
                                uc_metric_name_IF
                                  _invar_IF
                                  module_name
+                                 state_name_IF
                                  root
                                  mbmap
                                  dii
@@ -685,24 +746,28 @@ let print_IF_lemma_metric_invoke (module_name : string)
     ) st_map
 
 
-let print_SIM_proof_state_match (root : string)
+let print_SIM_proof_state_match
+      (metric_name : string)
+      (root : string)
       (mbmap : message_body_tyd SLMap.t)
       (ais : (string * string * string) IdPairMap.t)
-      (ret_pfx : string) (ppf : Format.formatter)
+      (ret_pfx : string)
+      (print_seq : Format.formatter -> int * int * string -> unit)
+      (ppf : Format.formatter)
       (st_map : state_tyd IdMap.t) : unit =
-    let print_proof_state_match_branch (ppf : Format.formatter)
-        (state : state_tyd) : unit =
+    let print_proof_state_match_branch (depth:int) (ppf : Format.formatter)
+        (st_id,state : string * state_tyd) : int =
       let st = EcLocation.unloc state in
-      let rec print_proof_mm ppf (mmcs : msg_match_clause_tyd list) : unit =
-        let print_proof_mmc ppf (mmc : msg_match_clause_tyd) : unit =
+      let rec print_proof_mm ppf (depth : int) (mmcs : msg_match_clause_tyd list) : int =
+        let print_proof_mmc ppf (depth:int) (mmc : msg_match_clause_tyd) : unit =
           let rec print_proof_code ppf
                     (code : instruction_tyd list EcLocation.located) : unit =
-            let print_instruction ppf (it : instruction_tyd) : unit =
+            let print_last_instruction ppf (it : instruction_tyd) : unit =
               match EcLocation.unloc it with
               | Assign _ ->
-                 print_instr_proof_step_assign ppf
+                 raise (Failure "!impossible!")
               | Sample _ ->
-                 print_instr_proof_step_sample ppf
+                 raise (Failure "!impossible!")
               | ITE (_, thencode, elsecodeo) ->
                  print_instr_proof_step_ITE
                    ppf thencode elsecodeo print_proof_code
@@ -717,21 +782,26 @@ let print_SIM_proof_state_match (root : string)
                  then Format.fprintf ppf "@[if. (*envport check*)@]@,"
                  ;  
                  Format.fprintf ppf
-                   "@[%s sp 2. skip. move => />;smt(). (*SendAndTransition instruction*)@]@."
-                   ret_pfx;
+                   "@[%s sp 2. skip. rewrite /%s /=. move => />;smt(). (*SendAndTransition instruction*)@]@."
+                   ret_pfx metric_name;
                  if envportcheck
                  then
                    Format.fprintf ppf
-                   "@[%s sp 1. skip. move => />;smt(). (*envport check failed case*)@]@."
-                   ret_pfx
+                   "@[%s sp 1. skip. rewrite /%s /=. move => />;smt(). (*envport check failed case*)@]@."
+                   ret_pfx metric_name
                 end
               | Fail ->
                 Format.fprintf ppf
-                   "@[%s skip. move => />;smt(). (*Fail instruction*)@]" ret_pfx
+                   "@[%s skip. rewrite /%s /=. move => />;smt(). (*Fail instruction*)@]" ret_pfx metric_name
             in
             let code = EcLocation.unloc code in
-            List.iter (fun it -> Format.fprintf ppf "@[%a@]"
-                                   print_instruction it) code
+            let skipno = (List.length code) - 1 in
+            let last = List.nth code skipno in
+            if (skipno > 0) then
+              Format.fprintf ppf "%a" print_seq
+                (skipno, depth, st_id)
+            ;
+            Format.fprintf ppf "%a" print_last_instruction last
           in
 
           let pat_no = List.length (msg_match_clause_msg_pat_bindings mmc) in
@@ -746,35 +816,46 @@ let print_SIM_proof_state_match (root : string)
         in
         
         if List.is_empty mmcs
-        then ()
+        then depth
         else
           let mmc = List.hd mmcs in
           Format.fprintf ppf "@[if;last first. (*message guard*)@]@.";
+          let depth =
           if List.is_empty (List.tl mmcs)
-          then Format.fprintf ppf
-            "@[skip. move => />;smt(). (*message guard failed*)@]@."
-          else print_proof_mm ppf (List.tl mmcs)
-          ;
+          then
+            begin
+            Format.fprintf ppf
+              "@[skip. move => />;smt(). (*message guard failed*)@]@.";
+            depth
+            end
+          else print_proof_mm ppf depth (List.tl mmcs)
+          in
           Format.fprintf ppf
             "@[sp %i. (*state param assignment, return value initialization*)@]@."
-              ((Mid.cardinal st.params) + 1);
-          print_proof_mmc ppf mmc;
-          
+            ((Mid.cardinal st.params) + 1);
+          let depth = depth + 1 in
+          print_proof_mmc ppf depth mmc;
+          depth
       in
       
   let mmcs = List.filter (fun mmc -> not
     (UcSpecTypedSpecCommon.msg_path_pat_ends_star mmc.msg_pat.msg_path_pat)
                ) st.mmclauses in
   if List.is_empty mmcs
-  then 
+  then
+    begin
     Format.fprintf ppf
-            "@[skip. move => />;smt(). (*empty state match branch code*)@]@."
+      "@[skip. move => />;smt(). (*empty state match branch code*)@]@.";
+    depth
+    end
   else
-    print_proof_mm ppf mmcs;
+    print_proof_mm ppf depth mmcs;
   in
   Format.fprintf ppf "@[match. (*state match*)@]@.";
-  IdMap.iter (fun id st -> Format.fprintf ppf "(*state branch %s*)@.%a" id
-                             print_proof_state_match_branch st) st_map
+  let _ = IdMap.fold (fun id st depth -> Format.fprintf ppf "(*state branch %s*)@." id;
+                                         print_proof_state_match_branch depth ppf (id,st)) st_map 0
+  in
+  ()
 
 let print_SIM_lemma_metric_invoke
       (module_name : string) 
@@ -800,7 +881,8 @@ let print_SIM_lemma_metric_invoke
   Format.fprintf ppf "@[sp 1. (*initializing return value*)@]@.";
   Format.fprintf ppf "@[seq 1 : (#pre /\\ %s.if_addr_opt <> None). sp 1. auto;smt(). (*if_addr_opt initialized after first message is received*)@]@." module_name;
   Format.fprintf ppf "@[inline.@]@.";
-  print_SIM_proof_state_match root mbmap ais "sp 1." ppf st_map;
+  let print_seq =  print_instr_proof_seq_SIM (metric_name, module_name, state_name_SIM) in
+  print_SIM_proof_state_match metric_name root mbmap ais "sp 1." print_seq ppf st_map;
   Format.fprintf ppf "@[qed.@]"
   end else print_user_fill ppf
   
@@ -1420,8 +1502,9 @@ let print_module_lemmas ?(rest_idx = None)
   let rpmns = List.map (fun pmn -> module_name_RF pmn) pmns in
   let ipmns = List.map (fun pmn -> module_name_IF pmn) pmns in
   let sfns = List.map (fun (nm,(_,_,th)) -> (nm,th))(IdMap.bindings rfbt.sub_funs) in
+  let module_namef = module_name in
   let module_name = if rest_idx = None
-                    then module_name id
+                    then module_namef id
                     else rest_name id (ridx()) in
   let adv_pis = if rest_idx = None
                 then "adv_pis_rf_info "^rf_info
@@ -1463,7 +1546,8 @@ let print_module_lemmas ?(rest_idx = None)
       Format.fprintf ppf
         "@;<0 0>@[<v>@[proof. rewrite /%s /=. proc. inline. (*inline procedure calls*)@]@;"
         metric_name;
-      print_proof_state_match root mbmap dii IdPairMap.empty "" ppf st_map;
+      let print_seq =  print_instr_proof_seq_Pt (metric_name, module_namef id,svn,snf) in
+      print_proof_state_match metric_name root mbmap dii IdPairMap.empty "" print_seq ppf st_map;
       Format.fprintf ppf "@;@[qed.@]@;@]"
       end else print_user_fill ppf
     in
