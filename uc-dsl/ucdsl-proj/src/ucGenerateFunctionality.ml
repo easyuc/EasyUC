@@ -511,12 +511,6 @@ let clone_sim_inter (ppf : Format.formatter) (id : string) =
 let print_instr_proof_step_assign (ppf : Format.formatter) : unit =
   Format.fprintf ppf "@[sp 1. (*Assign instruction*)@]@;"
 
-let print_instr_proof_step_sample (ppf : Format.formatter)
-      (root,st_id,st : string * string * state_body_tyd): unit =
-  Format.fprintf ppf
-    "@[seq 1 : (%s._st = %s %a/\ r = None /\ metric %s._st = n). conseq (_ : true ==> true). auto. (*Sample instruction*)@]@;" root st_id
-    (fun ppf -> Mid.iter (fun _ _ -> Format.fprintf  ppf "_ " )) st.params root
-
 let retvar depth = match depth with
     | 0 -> "_r"
     | i -> "_r"^ string_of_int (i-1)
@@ -528,7 +522,7 @@ let print_instr_proof_seq_IF
   let statename = state_name st_id in
   let r = retvar depth in  
   Format.fprintf ppf
-  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n); rewrite /%s /=.@ conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)@]@;"
   skipno statename modulename _st r metricname modulename metricname
 
 let print_instr_proof_seq_SIM
@@ -538,7 +532,7 @@ let print_instr_proof_seq_SIM
   let statename = state_name st_id in
   let r = retvar depth in  
   Format.fprintf ppf
-  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s (glob %s) = n); rewrite /%s /=.@ conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)@]@;"
   skipno statename modulename _st r metricname modulename metricname
 
 let print_instr_proof_seq_Pt
@@ -548,7 +542,7 @@ let print_instr_proof_seq_Pt
   let statename = state_name st_id in
   let r = retvar depth in  
   Format.fprintf ppf
-  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s %s.%s = n). conseq (_ : true ==> true). rewrite /%s /=. smt(). auto. (*skip over all but last instruction*)@]@;"
+  "@[seq %i : (get_as_%s %s.%s <> None /\\ %s = None /\\ %s %s.%s = n); rewrite /%s /=.@ conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)@]@;"
   skipno statename modulename st_pt r metricname modulename st_pt metricname
 
 let print_instr_proof_step_ITE
@@ -573,12 +567,11 @@ let print_instr_proof_step_match
                       Format.fprintf ppf "@[(*branch %s*)@ %a@]@;"
                         s print_proof_code code) mcl
 
-let print_instr_proof_step_fail (metricname : string) (ppf : Format.formatter) (ret_pfx : string) : unit =
+let print_instr_proof_step_fail (ppf : Format.formatter) (ret_pfx : string) : unit =
   Format.fprintf ppf
-                   "@[%s sp 1. skip. rewrite /%s /=. move => />;smt(). (*Fail instruction*)@]" ret_pfx metricname                
+                   "@[%s sp 1. skip => />;smt(). (*Fail instruction*)@]" ret_pfx
 
 let print_proof_state_match
-      (metric_name : string)
       (root : string)
       (mbmap : message_body_tyd SLMap.t) (dii : porsf_info IdMap.t) (ais : (string * string * string) IdPairMap.t)
       (ret_pfx : string)
@@ -606,11 +599,11 @@ let print_proof_state_match
                  print_instr_proof_step_match ppf mcl print_proof_code
               | SendAndTransition _ -> begin
                  Format.fprintf ppf
-                   "@[%s sp 3. skip.@]@;@[rewrite /%s /=. move => />;smt(%s). (*SendAndTransition instruction*)@]"
-                   ret_pfx metric_name smt_sat_lemmas
+                   "@[%s sp 3. skip => />;smt(%s). (*SendAndTransition instruction*)@]"
+                   ret_pfx smt_sat_lemmas
                 end
               | Fail ->
-                print_instr_proof_step_fail metric_name ppf ret_pfx
+                  print_instr_proof_step_fail ppf ret_pfx
             in
             
             let code = EcLocation.unloc code in
@@ -647,7 +640,7 @@ let print_proof_state_match
           then
             begin
             Format.fprintf ppf
-            "@[%s skip. move => />;smt(). (*None branch of message match, dec failed*)@]@;"
+            "@[%s skip => />;smt(). (*None branch of message match, dec failed*)@]@;"
             ret_pfx;
             depth
             end
@@ -666,7 +659,7 @@ let print_proof_state_match
           print_proof_mmc depth ppf mmc;
           if is_internal then
             Format.fprintf ppf
-              "@[%s skip. move => />;smt(). (*address check for internal messages failed case*)@]@;"
+              "@[%s skip => />;smt(). (*address check for internal messages failed case*)@]@;"
               ret_pfx
           ;
             depth
@@ -678,7 +671,7 @@ let print_proof_state_match
   if List.is_empty mmcs
   then begin
     Format.fprintf ppf
-      "@[%s skip. move => />;smt(). (*empty state match branch code*)@]@;" ret_pfx; depth
+      "@[%s skip => />;smt(). (*empty state match branch code*)@]@;" ret_pfx; depth
     end
   else
     print_proof_mm depth ppf mmcs;
@@ -725,7 +718,7 @@ let print_lemma_metric_invoke
   Format.fprintf ppf "@[if. (*invoke guard*)@]@;";
   Format.fprintf ppf "@[inline.@]@;";
   let print_seq =  print_instr_proof_seq_IF (metric_name, module_name, state_name) in
-  print_proof_state_match metric_name root mbmap dii ais "sp 1." print_seq ppf st_map;
+  print_proof_state_match root mbmap dii ais "sp 1." print_seq ppf st_map;
   Format.fprintf ppf "@[skip. smt(). (*invoke guard false*)@]@;";
   Format.fprintf ppf "@[qed.@]@;@]"
   end else print_user_fill ppf
@@ -747,7 +740,6 @@ let print_IF_lemma_metric_invoke (module_name : string)
 
 
 let print_SIM_proof_state_match
-      (metric_name : string)
       (root : string)
       (mbmap : message_body_tyd SLMap.t)
       (ais : (string * string * string) IdPairMap.t)
@@ -782,17 +774,17 @@ let print_SIM_proof_state_match
                  then Format.fprintf ppf "@[if. (*envport check*)@]@,"
                  ;  
                  Format.fprintf ppf
-                   "@[%s sp 2. skip. rewrite /%s /=. move => />;smt(). (*SendAndTransition instruction*)@]@."
-                   ret_pfx metric_name;
+                   "@[%s sp 2. skip => />;smt(). (*SendAndTransition instruction*)@]@."
+                   ret_pfx;
                  if envportcheck
                  then
                    Format.fprintf ppf
-                   "@[%s sp 1. skip. rewrite /%s /=. move => />;smt(). (*envport check failed case*)@]@."
-                   ret_pfx metric_name
+                   "@[%s sp 1. skip => />;smt(). (*envport check failed case*)@]@."
+                   ret_pfx
                 end
               | Fail ->
-                Format.fprintf ppf
-                   "@[%s skip. rewrite /%s /=. move => />;smt(). (*Fail instruction*)@]" ret_pfx metric_name
+                  Format.fprintf ppf
+                  "@[%s skip => />;smt(). (*Fail instruction*)@]" ret_pfx
             in
             let code = EcLocation.unloc code in
             let skipno = (List.length code) - 1 in
@@ -825,7 +817,7 @@ let print_SIM_proof_state_match
           then
             begin
             Format.fprintf ppf
-              "@[skip. move => />;smt(). (*message guard failed*)@]@.";
+              "@[skip => />;smt(). (*message guard failed*)@]@.";
             depth
             end
           else print_proof_mm ppf depth (List.tl mmcs)
@@ -845,7 +837,7 @@ let print_SIM_proof_state_match
   then
     begin
     Format.fprintf ppf
-      "@[skip. move => />;smt(). (*empty state match branch code*)@]@.";
+      "@[skip => />;smt(). (*empty state match branch code*)@]@.";
     depth
     end
   else
@@ -882,7 +874,7 @@ let print_SIM_lemma_metric_invoke
   Format.fprintf ppf "@[seq 1 : (#pre /\\ %s.if_addr_opt <> None). sp 1. auto;smt(). (*if_addr_opt initialized after first message is received*)@]@." module_name;
   Format.fprintf ppf "@[inline.@]@.";
   let print_seq =  print_instr_proof_seq_SIM (metric_name, module_name, state_name_SIM) in
-  print_SIM_proof_state_match metric_name root mbmap ais "sp 1." print_seq ppf st_map;
+  print_SIM_proof_state_match root mbmap ais "sp 1." print_seq ppf st_map;
   Format.fprintf ppf "@[qed.@]"
   end else print_user_fill ppf
   
@@ -1547,7 +1539,7 @@ let print_module_lemmas ?(rest_idx = None)
         "@;<0 0>@[<v>@[proof. rewrite /%s /=. proc. inline. (*inline procedure calls*)@]@;"
         metric_name;
       let print_seq =  print_instr_proof_seq_Pt (metric_name, module_namef id,svn,snf) in
-      print_proof_state_match metric_name root mbmap dii IdPairMap.empty "" print_seq ppf st_map;
+      print_proof_state_match root mbmap dii IdPairMap.empty "" print_seq ppf st_map;
       Format.fprintf ppf "@;@[qed.@]@;@]"
       end else print_user_fill ppf
     in
@@ -1960,15 +1952,14 @@ sp.
 (*Adv init call doesn't touch any of the globs, because of module restrictions*)
 seq 1 1 : (%a).
 call (_ : true).
-skip.
-move => />.
+skip => />.
        "     print_invariant "func, in_guard, glob Env,";
     Format.fprintf ppf
       "
 (*calling ENV main doesn't make a difference in globs between left and right side*)
 call (_ : %a
   ); last first.
-skip; move => />.
+skip => />.
        @;" print_invariant "";
     Format.fprintf ppf
 "(*unfold MI invoke to show the result is the same on both sides*)
@@ -1977,8 +1968,7 @@ proc.
   (*if m is not in inguard the result is the same on both sides*)
 if; last first.
 sp.
-skip.
-move => />.
+skip => />.
 move => />.
 
 (*if m is in inguard the loop will return the same on both sides*) 
@@ -1997,7 +1987,7 @@ wp.
     Format.fprintf ppf
 "(*the locals and globals are the same after each iteration of the while loop*)
 while (%a); last first.
- skip; move => />.
+ skip => />.
  @;"
     print_invariant "r0, m, m0, not_done,";
     Format.fprintf ppf
@@ -2020,8 +2010,7 @@ sp.
 (*the if conditions are the same, testing if real functionality is the
   destination m, in case it is not the destination the results are the same*)
 if; last first.
-sp. skip.
-move => />.
+sp. skip => />.
 move => />.
 wp.
  
@@ -2035,7 +2024,7 @@ wp.
 "(*each iteration of the wile loop has same result on both sides*)  
 while (%a
 ); last first.
- skip. move => />.
+ skip => />.
  @;" print_invariant "r0, r1, r2, m, m0, m1, m2, not_done, not_done0,";
     Format.fprintf ppf
 "(*we inline real functionality invoke and composed functionality invoke
@@ -2052,50 +2041,33 @@ sp 2 0.
     do
       Format.fprintf ppf
       "(*the message is not for %i. sub-functionality*)
-rcondf{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 smt(not_le_other_branch).
        @;" i
     done;
     Format.fprintf ppf
 "(*the if conditions on both sides are equivalent and true, and result is the same*)
-rcondt{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 
-rcondt{2} 1.
-move => &m0.
-skip.
-move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 
 sim.
 
 (*case when message is NOT for the first parameter*)
 (*message is NOT for the first parameter on right side*)
-    rcondf {2} 1.
-move => &m0.
-skip.
-move => />.
+    rcondf {2} 1 => [&m0 |]; first skip => />.
 sp 0 2.
  @;";
     for i = 1 to IdMap.cardinal rfbt.sub_funs
     do
       Format.fprintf ppf
         "(*if m is for %i. sub-functionality*)
-if.
-move => />.
-sim.
+if => [/> | |]; first sim.
 @;" i
     done;  
     Format.fprintf ppf
 "(*message is NOT for the first parameter on left side*)
-rcondf{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
  sim.
@@ -2353,8 +2325,7 @@ call (_ :
 %a
 ); last first.
 
-skip.
-move => />.
+skip => />.
  @;" print_invariant ""
     ;
       Format.fprintf ppf
@@ -2364,7 +2335,7 @@ proc.
 
 (*if conditions are the same, as well as the else branches on both sides*)
 if; last first.
-sp. skip. move => />.
+sp. skip => />.
 move => />.
 
 (*inline MI.loop*)
@@ -2378,7 +2349,7 @@ wp.
     Format.fprintf ppf  
       "while (%a
 ); last first.
-skip. move => />.
+skip => />.
 @;" print_invariant "r0, m, m0, not_done,"
     ;
     Format.fprintf ppf  
@@ -2404,7 +2375,7 @@ sp. wp.
 
 (*if conditions and else branches are the same on both sides*)
 if; last first.
-skip. move => />.
+skip => />.
 move => />.
 
 (*inline composed RF loop, put everything before and after if into pre/post conditions*)
@@ -2416,7 +2387,7 @@ sp. wp.
   "(*while invariant*)
 while (%a
 ); last first.
-skip. move => />.
+skip => />.
 @;" print_invariant "r0, r1, r2, m, m0, m1, m2, not_done, not_done0,"
     ;
     Format.fprintf ppf  
@@ -2431,12 +2402,10 @@ seq 1 1 : (%a
     Format.fprintf ppf  
       "(*case when message is for the %i. parameter functionality*)
 case (UC_Composition.CompGlobs.mrfc_self{1} ++ [%s.change_pari] <= m2{1}.`2.`1).
-rcondt{1} 1.
-move => &m0. skip. move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 
 (*message is not for right parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{2} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
 
 (*inline right invoke*)
 inline{2} (1) invoke.
@@ -2449,8 +2418,7 @@ sp.
     do
       Format.fprintf ppf
       "(*the message is not for %i. sub-functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{2} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
@@ -2458,15 +2426,13 @@ move => &m0. skip. move => />. smt(not_le_other_branch).
     do
       Format.fprintf ppf
       "(*the message is not for %i. parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{2} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
      Format.fprintf ppf
 "(*message is for %i. parameter functionality*)
-rcondt{2} 1.
-move => &m0. skip. move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 %a
 move => />.
  @;"
@@ -2475,13 +2441,11 @@ move => />.
     ;
     Format.fprintf ppf  
       "(*case when message is NOT for the %i. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*case when message is for the %i. parameter functionality*)
 case (UC_Composition.CompGlobs.mrfc_self{2} ++ [%s.change_pari] <= m2{2}.`2.`1).
-rcondt{2} 1.
-move => &m0. skip. move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 
 (*inline left invoke*)
 inline{1} (1) invoke.
@@ -2495,8 +2459,7 @@ sp.
     do
       Format.fprintf ppf
       "(*the message is not for %i. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{1} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
@@ -2504,15 +2467,13 @@ move => &m0. skip. move => />. smt(not_le_other_branch).
     do
       Format.fprintf ppf
       "(*the message is not for %i. sub-functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{1} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
       Format.fprintf ppf
 "(*message is for %i. parameter functionality*)
-rcondt{1} 1.
-move => &m0. skip. move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 %a
 @;"
       (i+1)
@@ -2520,8 +2481,7 @@ move => &m0. skip. move => />.
     ;
       Format.fprintf ppf
 "(*case when message is NOT for the %i. parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />.
+rcondf{2} 1 => [&m0 |]; first skip => />.
 
 (*inline both invokes*)
 inline{1} (1) invoke.
@@ -2533,7 +2493,7 @@ sp. wp.
     do
       Format.fprintf ppf
       "(*if message is for %i. sub-functionality*)
-if. move => />. sim.
+if => [/> | |]; first sim.
        @;" i
     done
     ;
@@ -2541,19 +2501,17 @@ if. move => />. sim.
     do
       Format.fprintf ppf
       "(*if message is for %i. parameter functionality*)
-if. move => />. sim.
+if => [/> | |]; first sim.
        @;" i
     done
     ;  
     Format.fprintf ppf  
   "
 (*message is not for %i. parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />.
+rcondf{2} 1 => [&m0 |]; first skip => />.
 
 (*message is not for %i. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
 sim.
@@ -2658,7 +2616,7 @@ print_invariant "glob Env, func, in_guard,"
 "(*call Exper.main*)
 call (_ : %a
 ); last first.
-skip. move => />.
+skip => />.
  @;"
 print_invariant ""
     ;
@@ -2668,7 +2626,7 @@ proc.
 
 (*if conditions and else branches are the same on both sides*)
 if; last first.
-sp. skip. move => />.
+sp. skip => />.
 move => />.
 
 (*inline MI.loop on both sides*)
@@ -2681,7 +2639,7 @@ wp.
     ;
     Format.fprintf ppf
 "while (%a); last first.
-skip. move => />.
+skip => />.
 @;"
 print_invariant "r0, m, m0, not_done,"
     ;
@@ -2717,15 +2675,14 @@ print_invariant "m,m0,m1,m2,r0,r1,r2,not_done, not_done0,"
       Format.fprintf ppf
 "(*while invariant*)
 while (%a); last first.
-skip. move => />.
+skip => />.
 @;"
       print_invariant "m,m0,m1,m2,r0,r1,r2,not_done, not_done0,"
     ;
       Format.fprintf ppf
 "(*case when message is for 2. parameter functionality*)
 case (UC_Composition.CompGlobs.mrfc_self{2} ++ [%s.change_pari] <= m2{2}.`2.`1).
-rcondt{2} 1.
-move => &m0. skip. move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 
 (*inline real functionality invoke*)
 inline{1} (1) invoke.
@@ -2737,8 +2694,7 @@ inline{1} (1) invoke.
     do
       Format.fprintf ppf
       "(*the message is not for %i. sub-functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{1} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
@@ -2746,15 +2702,13 @@ move => &m0. skip. move => />. smt(not_le_other_branch).
     do
       Format.fprintf ppf
       "(*the message is not for %i. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{1} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        @;" i
     done
     ;
      Format.fprintf ppf
 "(*message is for %i. parameter functionality*)
-rcondt{1} 1.
-move => &m0. skip. move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 @;" pmnum
     ;
     Format.fprintf ppf
@@ -2764,8 +2718,7 @@ sim.
     ;
       Format.fprintf ppf
 "(*case when message is NOT for %i. parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />.
+rcondf{2} 1 => [&m0 |]; first skip => />.
 
 (*inline both invoke calls*)
 inline{1} (1) invoke.
@@ -2777,7 +2730,7 @@ sp.
     do
       Format.fprintf ppf
       "(*if message is for %i. sub-functionality*)
-if. move => />. sim.
+if => [/> | |]; first sim.
        @;" i
     done
     ;
@@ -2785,15 +2738,14 @@ if. move => />. sim.
     do
       Format.fprintf ppf
       "(*if message is for %i. parameter functionality*)
-if. move => />. sim.
+if => [/> | |]; first sim.
        @;" i
     done
     ;  
     Format.fprintf ppf
 "
 (*message is not for %i. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
 sim.

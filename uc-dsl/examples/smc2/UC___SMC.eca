@@ -619,22 +619,19 @@ inline.
 sp 1. sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
-sp 1. skip. move => />;smt(). (*empty state match branch code*)
+sp 1. skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitReq*)
 match. (*message match*)
-sp 1. skip. move => />;smt(). (*None branch of message match, dec failed*)
+sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
 sp 1. (*state param assignment, return value initialization*)
 sp 3. (*pattern bindings*)
 if. (*if instruction*)
-sp 1. sp 3. skip.
-rewrite /_metric_IF /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
-sp 1. sp 1. skip. rewrite /_metric_IF /=. move => />;smt(). (*Fail instruction*)
-(*state branch WaitSim*)
+sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+sp 1. sp 1. skip => />;smt(). (*Fail instruction*)(*state branch WaitSim*)
 match. (*message match*)
-sp 1. skip. move => />;smt(). (*None branch of message match, dec failed*)
+sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
 sp 4. (*state param assignment, return value initialization*)
-sp 1. sp 3. skip.
-rewrite /_metric_IF /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
 skip. smt(). (*invoke guard false*)
 qed.
 
@@ -904,34 +901,32 @@ proof. rewrite /_metric_Pt2 /=. proc. inline. (*inline procedure calls*)
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
- skip. move => />;smt(). (*empty state match branch code*)
+ skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitFwd*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 2. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
 match. (*match instruction with 2 branches*)
-(*branch None*)
- sp 1. skip. rewrite /_metric_Pt2 /=. move => />;smt(). (*Fail instruction*)
+(*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
 (*branch Some*)
-seq 1 : (get_as__State_Pt2_WaitFwd UC_SMCReal._st_Pt2 <> None /\ _r0 = None /\ _metric_Pt2 UC_SMCReal._st_Pt2 = n). conseq (_ : true ==> true). rewrite /_metric_Pt2 /=. smt(). auto. (*skip over all but last instruction*)
+seq 1 : (get_as__State_Pt2_WaitFwd UC_SMCReal._st_Pt2 <> None /\ _r0 = None /\ _metric_Pt2 UC_SMCReal._st_Pt2 = n); rewrite /_metric_Pt2 /=.
+conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
 match. (*match instruction with 2 branches*)
-(*branch None*)
- sp 1. skip. rewrite /_metric_Pt2 /=. move => />;smt(). (*Fail instruction*)
-(*branch Some*)  sp 3. skip.
-rewrite /_metric_Pt2 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+(*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
+(*branch Some*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
 
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 (*state branch WaitKE1*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 1. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
- sp 3. skip.
-rewrite /_metric_Pt2 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 
 qed.
 
@@ -966,25 +961,23 @@ proof. rewrite /_metric_Pt1 /=. proc. inline. (*inline procedure calls*)
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
- skip. move => />;smt(). (*empty state match branch code*)
+ skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitKE2*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 4. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
- sp 3. skip.
-rewrite /_metric_Pt1 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 (*state branch WaitReq*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 sp 1. (*state param assignment, return value initialization*)
 sp 3. (*pattern bindings*)
 if. (*if instruction*)
- sp 3. skip.
-rewrite /_metric_Pt1 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- sp 1. skip. rewrite /_metric_Pt1 /=. move => />;smt(). (*Fail instruction*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ sp 1. skip => />;smt(). (*Fail instruction*)
 qed.
 
 
@@ -1363,34 +1356,32 @@ proof. rewrite /_metric_Pt2 /=. proc. inline. (*inline procedure calls*)
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
- skip. move => />;smt(). (*empty state match branch code*)
+ skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitFwd*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 2. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
 match. (*match instruction with 2 branches*)
-(*branch None*)
- sp 1. skip. rewrite /_metric_Pt2 /=. move => />;smt(). (*Fail instruction*)
+(*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
 (*branch Some*)
-seq 1 : (get_as__State_Pt2_WaitFwd UC_SMCReal._st_Pt2 <> None /\ _r0 = None /\ _metric_Pt2 UC_SMCReal._st_Pt2 = n). conseq (_ : true ==> true). rewrite /_metric_Pt2 /=. smt(). auto. (*skip over all but last instruction*)
+seq 1 : (get_as__State_Pt2_WaitFwd UC_SMCReal._st_Pt2 <> None /\ _r0 = None /\ _metric_Pt2 UC_SMCReal._st_Pt2 = n); rewrite /_metric_Pt2 /=.
+conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
 match. (*match instruction with 2 branches*)
-(*branch None*)
- sp 1. skip. rewrite /_metric_Pt2 /=. move => />;smt(). (*Fail instruction*)
-(*branch Some*)  sp 3. skip.
-rewrite /_metric_Pt2 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+(*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
+(*branch Some*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
 
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 (*state branch WaitKE1*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 1. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
- sp 3. skip.
-rewrite /_metric_Pt2 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 
 qed.
 
@@ -1406,25 +1397,23 @@ proof. rewrite /_metric_Pt1 /=. proc. inline. (*inline procedure calls*)
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
- skip. move => />;smt(). (*empty state match branch code*)
+ skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitKE2*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
 sp 4. (*state param assignment, return value initialization*)
 sp 1. (*pattern bindings*)
- sp 3. skip.
-rewrite /_metric_Pt1 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- skip. move => />;smt(). (*address check for internal messages failed case*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ skip => />;smt(). (*address check for internal messages failed case*)
 (*state branch WaitReq*)
 match. (*message match*)
- skip. move => />;smt(). (*None branch of message match, dec failed*)
+ skip => />;smt(). (*None branch of message match, dec failed*)
 sp 1. (*state param assignment, return value initialization*)
 sp 3. (*pattern bindings*)
 if. (*if instruction*)
- sp 3. skip.
-rewrite /_metric_Pt1 /=. move => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
- sp 1. skip. rewrite /_metric_Pt1 /=. move => />;smt(). (*Fail instruction*)
+ sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
+ sp 1. skip => />;smt(). (*Fail instruction*)
 qed.
 
 
@@ -1677,8 +1666,7 @@ glob UC_SMCReal
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}).
 call (_ : true).
-skip.
-move => />.
+skip => />.
        
 (*calling ENV main doesn't make a difference in globs between left and right side*)
 call (_ : ={
@@ -1690,7 +1678,7 @@ glob UC_SMCReal
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}
   ); last first.
-skip; move => />.
+skip => />.
        
 (*unfold MI invoke to show the result is the same on both sides*)
 proc.
@@ -1698,8 +1686,7 @@ proc.
   (*if m is not in inguard the result is the same on both sides*)
 if; last first.
 sp.
-skip.
-move => />.
+skip => />.
 move => />.
 
 (*if m is in inguard the loop will return the same on both sides*) 
@@ -1724,7 +1711,7 @@ glob UC_SMCReal
 }
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}); last first.
- skip; move => />.
+ skip => />.
  
 (*case when (MakeInt.MI.func <= m0.`2.`1) is false is similar on both sides*)
 if; last first.
@@ -1750,8 +1737,7 @@ sp.
 (*the if conditions are the same, testing if real functionality is the
   destination m, in case it is not the destination the results are the same*)
 if; last first.
-sp. skip.
-move => />.
+sp. skip => />.
 move => />.
 wp.
  
@@ -1771,7 +1757,7 @@ glob UC_SMCReal
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}
 ); last first.
- skip. move => />.
+ skip => />.
  
 (*we inline real functionality invoke and composed functionality invoke
 to show the result is the same*)
@@ -1783,43 +1769,26 @@ sp 2 0.
  case (UC_Composition.CompGlobs.mrfc_self{2} ++ [UC__Rest1.change_pari] <= m2{2}.`2.`1).
 
 (*the message is not for 1. sub-functionality*)
-rcondf{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 smt(not_le_other_branch).
        
 (*the if conditions on both sides are equivalent and true, and result is the same*)
-rcondt{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 
-rcondt{2} 1.
-move => &m0.
-skip.
-move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 
 sim.
 
 (*case when message is NOT for the first parameter*)
 (*message is NOT for the first parameter on right side*)
-    rcondf {2} 1.
-move => &m0.
-skip.
-move => />.
+    rcondf {2} 1 => [&m0 |]; first skip => />.
 sp 0 2.
  
 (*if m is for 1. sub-functionality*)
-if.
-move => />.
-sim.
+if => [/> | |]; first sim.
 
 (*message is NOT for the first parameter on left side*)
-rcondf{1} 1.
-move => &m0.
-skip.
-move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
  sim.
@@ -1951,14 +1920,14 @@ glob UC_SMCReal
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}
 ); last first.
-skip. move => />.
+skip => />.
  
 (*unfold MI.invoke*)
 proc.
 
 (*if conditions and else branches are the same on both sides*)
 if; last first.
-sp. skip. move => />.
+sp. skip => />.
 move => />.
 
 (*inline MI.loop on both sides*)
@@ -1976,7 +1945,7 @@ glob UC_SMCReal
 }
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}); last first.
-skip. move => />.
+skip => />.
 
 (*if message destination sub-address of MI.func, prove else branch first, they are same*)
 if; last first.
@@ -2018,31 +1987,27 @@ glob UC_SMCReal
 }
 /\ RFCore.MakeRF.self{1} = UC_Composition.CompGlobs.mrfc_self{2}
 /\ UC_SMCReal._self{1} =  UC_Composition.CompGlobs.mrfc_self{2}); last first.
-skip. move => />.
+skip => />.
 
 (*case when message is for 2. parameter functionality*)
 case (UC_Composition.CompGlobs.mrfc_self{2} ++ [UC__Rest1.change_pari] <= m2{2}.`2.`1).
-rcondt{2} 1.
-move => &m0. skip. move => />.
+rcondt{2} 1 => [&m0 |]; first skip => />.
 
 (*inline real functionality invoke*)
 inline{1} (1) invoke.
  sp.
  
 (*the message is not for 1. sub-functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />. smt(not_le_other_branch).
+rcondf{1} 1 => [&m0 |]; first skip => />. smt(not_le_other_branch).
        
 (*message is for 1. parameter functionality*)
-rcondt{1} 1.
-move => &m0. skip. move => />.
+rcondt{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
 sim.
  
 (*case when message is NOT for 1. parameter functionality*)
-rcondf{2} 1.
-move => &m0. skip. move => />.
+rcondf{2} 1 => [&m0 |]; first skip => />.
 
 (*inline both invoke calls*)
 inline{1} (1) invoke.
@@ -2050,12 +2015,11 @@ inline{2} (1) invoke.
 sp.
 
 (*if message is for 1. sub-functionality*)
-if. move => />. sim.
+if => [/> | |]; first sim.
        
 
 (*message is not for 1. parameter functionality*)
-rcondf{1} 1.
-move => &m0. skip. move => />.
+rcondf{1} 1 => [&m0 |]; first skip => />.
 
 (*the rest is similar*)
 sim.
@@ -2269,29 +2233,30 @@ seq 1 : (#pre /\ UC_SMCSim.if_addr_opt <> None). sp 1. auto;smt(). (*if_addr_opt
 inline.
 match. (*state match*)
 (*state branch Final*)
-skip. move => />;smt(). (*empty state match branch code*)
+skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitAdv1*)
 if;last first. (*message guard*)
-skip. move => />;smt(). (*message guard failed*)
+skip => />;smt(). (*message guard failed*)
 sp 3. (*state param assignment, return value initialization*)
-seq 1 : (get_as__State_SIM_WaitAdv1 UC_SMCSim._st <> None /\ _r0 = None /\ _metric_UC_SMCSim (glob UC_SMCSim) = n). conseq (_ : true ==> true). rewrite /_metric_UC_SMCSim /=. smt(). auto. (*skip over all but last instruction*)
-sp 1. sp 2. skip. rewrite /_metric_UC_SMCSim /=. move => />;smt(). (*SendAndTransition instruction*)
+seq 1 : (get_as__State_SIM_WaitAdv1 UC_SMCSim._st <> None /\ _r0 = None /\ _metric_UC_SMCSim (glob UC_SMCSim) = n); rewrite /_metric_UC_SMCSim /=.
+conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
+sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitAdv2*)
 if;last first. (*message guard*)
-skip. move => />;smt(). (*message guard failed*)
+skip => />;smt(). (*message guard failed*)
 sp 4. (*state param assignment, return value initialization*)
-sp 1. sp 2. skip. rewrite /_metric_UC_SMCSim /=. move => />;smt(). (*SendAndTransition instruction*)
+sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitAdv3*)
 if;last first. (*message guard*)
-skip. move => />;smt(). (*message guard failed*)
+skip => />;smt(). (*message guard failed*)
 sp 1. (*state param assignment, return value initialization*)
-sp 1. sp 2. skip. rewrite /_metric_UC_SMCSim /=. move => />;smt(). (*SendAndTransition instruction*)
+sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitReq*)
 if;last first. (*message guard*)
-skip. move => />;smt(). (*message guard failed*)
+skip => />;smt(). (*message guard failed*)
 sp 1. (*state param assignment, return value initialization*)
 sp 2. (*pattern bindings*)
-sp 1. sp 2. skip. rewrite /_metric_UC_SMCSim /=. move => />;smt(). (*SendAndTransition instruction*)
+sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 qed.
 
 lemma UC_SMCSim_metric_good (g : glob UC_SMCSim) :
