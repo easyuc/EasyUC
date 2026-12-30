@@ -850,7 +850,7 @@ rewrite /_metric_IF /=.
 proc.
 sp 1. (*initializing return value*)
 if. (*invoke guard*)
-inline.
+inline 1. (*inline dispatcher*)
 sp 1. sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
@@ -858,28 +858,27 @@ sp 1. skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitReq1*)
 match. (*message match*)
 sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
-sp 1. (*state param assignment, return value initialization*)
-sp 2. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
+sp 2. (*pattern bindings, return value initialization*)
 if. (*if instruction*)
 sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
-sp 1. sp 1. skip => />;smt(). (*Fail instruction*)(*state branch WaitReq2*)
-match. (*message match*)
+sp 1. sp 1. skip => />;smt(). (*Fail instruction*)
+(*state branch WaitReq2*) match. (*message match*)
 sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
-sp 4. (*state param assignment, return value initialization*)
-sp 1. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 4. (*state param assignment, return value initialization*)
+sp 1. (*pattern bindings, return value initialization*)
 if. (*if instruction*)
 sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
-sp 1. sp 1. skip => />;smt(). (*Fail instruction*)(*state branch WaitSim1*)
-match. (*message match*)
+sp 1. sp 1. skip => />;smt(). (*Fail instruction*)
+(*state branch WaitSim1*) match. (*message match*)
 sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
-sp 3. (*state param assignment, return value initialization*)
-seq 1 : (get_as__State_IF_WaitSim1 UC_KEIdeal._st <> None /\ _r2 = None /\ _metric_IF (glob UC_KEIdeal) = n); rewrite /_metric_IF /=.
+inline 1. (*inline procedure*) sp 3. (*state param assignment, return value initialization*)
+seq 1 : (get_as__State_IF_WaitSim1 UC_KEIdeal._st <> None /\ _r0 = None /\ _metric_IF (glob UC_KEIdeal) = n); rewrite /_metric_IF /=.
 conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
 sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
-(*state branch WaitSim2*)
-match. (*message match*)
+(*state branch WaitSim2*) match. (*message match*)
 sp 1. skip => />;smt(). (*None branch of message match, dec failed*)
-sp 3. (*state param assignment, return value initialization*)
+inline 1. (*inline procedure*) sp 3. (*state param assignment, return value initialization*)
 sp 1. sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
 skip. smt(). (*invoke guard false*)
 qed.
@@ -1149,7 +1148,7 @@ lemma _invoke_Pt2 (n : int)  : hoare [
   (res <> None => _metric_Pt2 (glob_UC_KEReal_to__st_Pt2(glob UC_KEReal)) < n
    /\ ((oget res).`1 = Adv => (oget res).`2.`2 \in  adv_pis_rf_info rf_info))
 ].
-proof. rewrite /_metric_Pt2 /=. proc. inline. (*inline procedure calls*)
+proof. rewrite /_metric_Pt2 /=. proc.
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
@@ -1158,8 +1157,8 @@ match. (*state match*)
 match. (*message match*)
  skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
-sp 1. (*state param assignment, return value initialization*)
-sp 1. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
+sp 1. (*pattern bindings, return value initialization*)
 match. (*match instruction with 2 branches*)
 (*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
 (*branch Some*)
@@ -1167,15 +1166,14 @@ seq 2 : (get_as__State_Pt2_WaitFwd1 UC_KEReal._st_Pt2 <> None /\ _r0 = None /\ _
 conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
  sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
  skip => />;smt(). (*address check for internal messages failed case*)
-(*state branch WaitReq2*)
-match. (*message match*)
+(*state branch WaitReq2*) match. (*message match*)
  skip => />;smt(). (*None branch of message match, dec failed*)
-sp 3. (*state param assignment, return value initialization*)
-sp 1. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 3. (*state param assignment, return value initialization*)
+sp 1. (*pattern bindings, return value initialization*)
 if. (*if instruction*)
  sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
  sp 1. skip => />;smt(). (*Fail instruction*)
-qed.
+ qed.
 
 
 op _invar_Pt2 (g : _state_Pt2) : bool = true.
@@ -1203,7 +1201,7 @@ lemma _invoke_Pt1 (n : int)  : hoare [
   (res <> None => _metric_Pt1 (glob_UC_KEReal_to__st_Pt1(glob UC_KEReal)) < n
    /\ ((oget res).`1 = Adv => (oget res).`2.`2 \in  adv_pis_rf_info rf_info))
 ].
-proof. rewrite /_metric_Pt1 /=. proc. inline. (*inline procedure calls*)
+proof. rewrite /_metric_Pt1 /=. proc.
  sp 1. (*initializing input, return value*)
 match. (*state match*)
 (*state branch Final*)
@@ -1212,24 +1210,23 @@ match. (*state match*)
 match. (*message match*)
  skip => />;smt(). (*None branch of message match, dec failed*)
 if. (*address check for internal messages*)
-sp 3. (*state param assignment, return value initialization*)
-sp 1. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 3. (*state param assignment, return value initialization*)
+sp 1. (*pattern bindings, return value initialization*)
 match. (*match instruction with 2 branches*)
 (*branch None*)  sp 1. skip => />;smt(). (*Fail instruction*)
 (*branch Some*)
  sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
  skip => />;smt(). (*address check for internal messages failed case*)
-(*state branch WaitReq1*)
-match. (*message match*)
+(*state branch WaitReq1*) match. (*message match*)
  skip => />;smt(). (*None branch of message match, dec failed*)
-sp 1. (*state param assignment, return value initialization*)
-sp 2. (*pattern bindings*)
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
+sp 2. (*pattern bindings, return value initialization*)
 if. (*if instruction*)
-seq 1 : (get_as__State_Pt1_WaitReq1 UC_KEReal._st_Pt1 <> None /\ _r1 = None /\ _metric_Pt1 UC_KEReal._st_Pt1 = n); rewrite /_metric_Pt1 /=.
+seq 1 : (get_as__State_Pt1_WaitReq1 UC_KEReal._st_Pt1 <> None /\ _r0 = None /\ _metric_Pt1 UC_KEReal._st_Pt1 = n); rewrite /_metric_Pt1 /=.
 conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
  sp 3. skip => />;smt(mem_oflist mem_rangeset in_fsetU). (*SendAndTransition instruction*)
  sp 1. skip => />;smt(). (*Fail instruction*)
-qed.
+ qed.
 
 
 op _invar_Pt1 (g : _state_Pt1) : bool = true.
@@ -1534,35 +1531,34 @@ proof.
 rewrite /_metric_UC_KESim /=.
 proc.
 sp 1. (*initializing return value*)
-seq 1 : (#pre /\ UC_KESim.if_addr_opt <> None). sp 1. auto;smt(). (*if_addr_opt initialized after first message is received*)
-inline.
+seq 1 : (#pre). sp 1. auto;smt(). (*if_addr_opt initialized after first message is received*)
 match. (*state match*)
 (*state branch Final*)
 skip => />;smt(). (*empty state match branch code*)
 (*state branch WaitAdv1*)
 if;last first. (*message guard*)
 skip => />;smt(). (*message guard failed*)
-sp 1. (*state param assignment, return value initialization*)
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
 seq 1 : (get_as__State_SIM_WaitAdv1 UC_KESim._st <> None /\ _r0 = None /\ _metric_UC_KESim (glob UC_KESim) = n); rewrite /_metric_UC_KESim /=.
 conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
 sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitAdv2*)
 if;last first. (*message guard*)
 skip => />;smt(). (*message guard failed*)
-sp 1. (*state param assignment, return value initialization*)
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
 sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitReq1*)
 if;last first. (*message guard*)
 skip => />;smt(). (*message guard failed*)
-sp 1. (*state param assignment, return value initialization*)
-sp 2. (*pattern bindings*)
-seq 1 : (get_as__State_SIM_WaitReq1 UC_KESim._st <> None /\ _r2 = None /\ _metric_UC_KESim (glob UC_KESim) = n); rewrite /_metric_UC_KESim /=.
+inline 1. (*inline procedure*) sp 1. (*state param assignment, return value initialization*)
+sp 2. (*pattern bindings, return value initialization*)
+seq 1 : (get_as__State_SIM_WaitReq1 UC_KESim._st <> None /\ _r0 = None /\ _metric_UC_KESim (glob UC_KESim) = n); rewrite /_metric_UC_KESim /=.
 conseq (_ : true ==> true). smt(). auto. (*skip over all but last instruction*)
 sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 (*state branch WaitReq2*)
 if;last first. (*message guard*)
 skip => />;smt(). (*message guard failed*)
-sp 2. (*state param assignment, return value initialization*)
+inline 1. (*inline procedure*) sp 2. (*state param assignment, return value initialization*)
 sp 1. sp 2. skip => />;smt(). (*SendAndTransition instruction*)
 qed.
 
